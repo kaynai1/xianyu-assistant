@@ -79,7 +79,8 @@ npx electron-packager . FishAgent --platform=win32 --arch=x64 --out=../out --ove
 2. 重新构建并安装新版本到 `D:\FishAgent`（覆盖 `resources/` 与 `app.asar`）。
 3. 运行 `node scripts/release-package.mjs D:/FishAgent [更新说明.txt]`，会在 `updates/` 生成
    `xianyu-assistant-update-<version>.zip` 与 `update.json`（含版本、大小、sha256、说明）。
-4. 提交并推送仓库（或发 Release 并上传这两个文件）。
+4. 提交并推送仓库（或发 Release 并上传这两个文件），并刷新 jsDelivr 缓存：
+   `https://purge.jsdelivr.net/gh/kaynai1/xianyu-assistant@main/updates/update.json` 与对应 zip 地址各访问一次（或等待缓存自然过期）。
 5. 用户打开软件左下角「检测更新」→「立即下载更新」→「重启并安装更新」即可。
 
 更新包只包含 `app.asar`、`web/`、`api/dist/`、`api/migrations/`、`updater/`，通常在 20MB 以内，可直接走 jsDelivr CDN（`cdn.jsdelivr.net` / `fastly.jsdelivr.net` / `gcore.jsdelivr.net`），失败时自动回退到 `ghfast.top`、`gh-proxy.com`、`ghproxy.net` 及 GitHub 直连。若以后新增了 npm 依赖，需要重新分发完整 runtime 或把新增的 `node_modules` 一并纳入更新包。
