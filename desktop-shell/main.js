@@ -374,12 +374,12 @@ function updateConfig() {
   const rawBase = `https://raw.githubusercontent.com/${repo}/${branch}/updates/`;
   const jsd = (host) => `https://${host}/gh/${repo}@${branch}/updates/`;
   const manifestUrls = Array.isArray(cfg.manifestUrls) && cfg.manifestUrls.length ? cfg.manifestUrls.map(String) : [
-    `${jsd('cdn.jsdelivr.net')}update.json`,
     `${jsd('fastly.jsdelivr.net')}update.json`,
-    `${jsd('gcore.jsdelivr.net')}update.json`,
-    `https://ghfast.top/${rawBase}update.json`,
     `https://gh-proxy.com/${rawBase}update.json`,
     `https://ghproxy.net/${rawBase}update.json`,
+    `${jsd('gcore.jsdelivr.net')}update.json`,
+    `${jsd('cdn.jsdelivr.net')}update.json`,
+    `https://ghfast.top/${rawBase}update.json`,
     `${rawBase}update.json`,
   ];
   return { repo, branch, rawBase, manifestUrls, mirrors: Array.isArray(cfg.mirrors) ? cfg.mirrors.map(String) : [] };
@@ -408,7 +408,7 @@ async function checkForUpdates() {
   const errors = [];
   for (const url of cfg.manifestUrls) {
     try {
-      const response = await fetchWithTimeout(url, 8000);
+      const response = await fetchWithTimeout(url, 6000);
       if (!response.ok) { errors.push(`${url} -> HTTP ${response.status}`); continue; }
       const manifest = JSON.parse(await response.text());
       if (!manifest || typeof manifest.version !== 'string' || !manifest.bundle || typeof manifest.bundle.sha256 !== 'string' || typeof manifest.bundle.fileName !== 'string') {
@@ -434,13 +434,15 @@ function updateDownloadUrls(manifest) {
   const urls = [];
   const push = (value) => { if (value && !urls.includes(value)) urls.push(value); };
   for (const mirror of cfg.mirrors) push(mirror.includes('{file}') ? mirror.replace('{file}', fileName) : `${mirror.replace(/\/$/, '')}/${fileName}`);
-  if (manifest.bundle && typeof manifest.bundle.url === 'string') push(manifest.bundle.url);
-  push(`https://cdn.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
-  push(`https://fastly.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
   push(`https://gcore.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
-  push(`https://ghfast.top/${cfg.rawBase}${fileName}`);
   push(`https://gh-proxy.com/${cfg.rawBase}${fileName}`);
   push(`https://ghproxy.net/${cfg.rawBase}${fileName}`);
+  if (manifest.bundle && typeof manifest.bundle.url === 'string') {
+    push(`https://gh-proxy.com/${manifest.bundle.url}`);
+    push(`https://ghproxy.net/${manifest.bundle.url}`);
+  }
+  push(`https://cdn.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
+  push(`https://fastly.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
   push(`${cfg.rawBase}${fileName}`);
   return urls;
 }
@@ -465,7 +467,7 @@ async function downloadUpdate() {
     try {
       log('updater', `download attempt ${index + 1}/${urls.length}: ${url}\n`);
       if (mainWindow) mainWindow.webContents.send('fishagent:updater:progress', { phase: 'connecting', received: 0, total: expectedSize, percent: 0, source: url, route: `${index + 1}/${urls.length}` });
-      const response = await fetchWithTimeout(url, 30000);
+      const response = await fetchWithTimeout(url, 20000);
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
       const total = Number(response.headers.get('content-length')) || expectedSize;
       const hash = crypto.createHash('sha256');
