@@ -1,0 +1,31 @@
+.table-loading-state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 180px;
+  box-sizing: border-box;
+  padding: 28px;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.table-loading-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #D9E5F1;
+  border-top-color: var(--link);
+  border-radius: 50%;
+  animation: table-loading-spin .8s linear infinite;
+}
+
+@keyframes table-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

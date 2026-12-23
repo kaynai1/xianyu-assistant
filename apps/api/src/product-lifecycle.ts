@@ -1,0 +1,149 @@
+import type { ProductRecord, Store } from './domain.js';
+import { ServiceError } from './services.js';
+import type { MtopResult, XianyuMtopClient } from './xianyu-mtop.js';
+
+export interface ProductLifecycleItemResult {
+  productId: string;
+  itemId: string;
+  title?: string;
+  ok: boolean;
+  message?: string;
+}
+
+export interface ProductLifecycleResult {
+  results: ProductLifecycleItemResult[];
+}
+
+interface LifecycleTarget {
+  product: ProductRecord;
+  itemId: string;
+}
+
+interface ItemOutcome {
+  ok: boolean;
+  message?: string;
+}
+
+/**
+ * Seller-side listing lifecycle actions that talk to Xianyu's item management APIs:
+ * taking listings offline (下架) and deleting them (删除).
+ *
+ * Xianyu answers these MTOP calls with `ret: SUCCESS::调用成功` even when the business
+ * layer rejected the item, so outcomes are read from `response.data` / itemProcessResultList.
+ */
+export class ProductLifecycleService {
+  constructor(
+    private readonly store: Store,
+    private readonly xianyu: XianyuMtopClient,
+    private readonly audit: (input: { actorId: string; action: string; targetRef?: string; requestId: string; traceId: string; payload: unknown; accountId?: string }) => Promise<string>,
+  ) {}
+
+  async offline(input: { adminId: string; accountId: string; productIds: string[]; requestId: string; traceId: string }): Promise<ProductLifecycleResult> {
+    const targets = await this.resolveTargets(input.adminId, input.accountId, input.productIds);
+    const actionable = targets.filter((target) => target.product.status !== 'archived');
+    const outcomes = new Map<string, ItemOutcome>();
+    for (const target of targets) if (target.product.status === 'archived') outcomes.set(target.product.id, { ok: true, message: '商品已是下架状态' });
+    if (actionable.length > 0) {
+      const response = await this.xianyu.offlineItems(input.adminId, input.accountId, actionable.map((target) => target.itemId));
+      if (!response.success) throw this.lifecycleError(response, '下架');
+      const root = recordOf(recordOf(response.response)?.data);
+      const inner = recordOf(root?.data);
+      const codeOk = String(root?.code ?? '').toLowerCase() === 'success';
+      const itemResults = new Map<string, ItemOutcome>();
+      for (const entry of Array.isArray(inner?.itemProcessResultList) ? inner.itemProcessResultList : []) {
+        const item = recordOf(entry);
+        const itemId = String(item?.itemId ?? '').trim();
+        if (!itemId) continue;
+        const ok = Boolean(item?.success);
+        itemResults.set(itemId, { ok, ...(ok ? {} : { message: describeItemError(item?.errorCode, item?.errorMsg) }) });
+      }
+      const fallbackMessage = describeItemError(root?.code, root?.msg) || '闲鱼下架失败';
+      for (const target of actionable) {
+        const outcome = itemResults.get(target.itemId) ?? (codeOk ? { ok: true } : { ok: false, message: fallbackMessage });
+        outcomes.set(target.product.id, outcome);
+        if (outcome.ok) await this.store.setProductStatus({ adminId: input.adminId, productId: target.product.id, status: 'archived' });
+      }
+    }
+    const results: ProductLifecycleItemResult[] = targets.map((target) => {
+      const outcome = outcomes.get(target.product.id) ?? { ok: false, message: '未知结果' };
+      return { productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: outcome.ok, ...(outcome.message ? { message: outcome.message } : {}) };
+    });
+    await this.audit({
+      actorId: input.adminId, action: 'product.offlined', targetRef: actionable.map((target) => target.product.id).join(','),
+      requestId: input.requestId, traceId: input.traceId, accountId: input.accountId,
+      payload: { results },
+    });
+    return { results };
+  }
+
+  async remove(input: { adminId: string; accountId: string; productIds: string[]; requestId: string; traceId: string }): Promise<ProductLifecycleResult> {
+    const targets = await this.resolveTargets(input.adminId, input.accountId, input.productIds);
+    const results: ProductLifecycleItemResult[] = [];
+    for (const target of targets) {
+      const response = await this.xianyu.deleteItems(input.adminId, input.accountId, target.itemId);
+      if (!response.success) throw this.lifecycleError(response, '删除');
+      const data = recordOf(response.response)?.data;
+      const dataRecord = recordOf(data);
+      const dataOk = data === true || dataRecord?.data === true || dataRecord?.success === true || String(dataRecord?.code ?? '').toLowerCase() === 'success';
+      if (!dataOk) {
+        results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: false, message: describeItemError(dataRecord?.code, dataRecord?.msg) || '闲鱼删除失败' });
+        continue;
+      }
+      await this.store.deleteProductRecord({ adminId: input.adminId, productId: target.product.id });
+      results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: true });
+    }
+    await this.audit({
+      actorId: input.adminId, action: 'product.deleted', targetRef: targets.map((target) => target.product.id).join(','),
+      requestId: input.requestId, traceId: input.traceId, accountId: input.accountId,
+      payload: { results },
+    });
+    return { results };
+  }
+
+  private async resolveTargets(adminId: string, accountId: string, productIds: string[]): Promise<LifecycleTarget[]> {
+    if (!accountId) throw new ServiceError(422, 'VALIDATION_FAILED', 'accountId is required');
+    if (!(await this.store.hasAccountScope(adminId, accountId))) throw new ServiceError(403, 'FORBIDDEN', 'account scope required');
+    const uniqueIds = [...new Set(productIds.map((id) => String(id ?? '').trim()).filter(Boolean))].slice(0, 50);
+    if (uniqueIds.length === 0) throw new ServiceError(422, 'VALIDATION_FAILED', '请先选择要操作的商品');
+    const targets: LifecycleTarget[] = [];
+    for (const productId of uniqueIds) {
+      const product = await this.store.getProduct(adminId, productId);
+      if (!product) throw new ServiceError(404, 'NOT_FOUND', '商品不存在或已删除，请刷新列表后重试');
+      if (product.accountId !== accountId) throw new ServiceError(403, 'FORBIDDEN', '所选商品不属于当前账号');
+      const itemId = String(product.externalProductRef ?? '').trim();
+      if (!itemId) throw new ServiceError(422, 'VALIDATION_FAILED', `「${product.title}」还没有发布到闲鱼，无法下架或删除`);
+      targets.push({ product, itemId });
+    }
+    return targets;
+  }
+
+  private lifecycleError(response: MtopResult, action: string): ServiceError {
+    if (response.accountInvalid || response.errorCode === 'ACCOUNT_VALIDATION_REQUIRED' || response.errorCode === 'SESSION_EXPIRED' || response.errorCode === 'MTOP_TOKEN_MISSING' || response.errorCode === 'CREDENTIAL_MISSING') {
+      return new ServiceError(409, 'ACCOUNT_REAUTH_REQUIRED', `闲鱼账号登录态失效或需要安全验证，无法${action}商品，请先到「账号管理」处理该账号。`, { errorCode: response.errorCode });
+    }
+    return new ServiceError(502, action === '下架' ? 'XIANYU_OFFLINE_FAILED' : 'XIANYU_DELETE_FAILED', `闲鱼${action}失败：${describeFailure(response)}`, { errorCode: response.errorCode, retryable: true });
+  }
+}
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}
+
+function describeItemError(code: unknown, message: unknown): string {
+  const text = typeof message === 'string' ? message.trim() : '';
+  const normalized = String(code ?? '').trim();
+  if (/ITEM_NOT_EXISTED/i.test(normalized)) return '商品不存在或已被删除，请先同步闲鱼';
+  if (/FAIL_SYS_USER_VALIDATE|RGV587/i.test(text)) return '闲鱼要求安全验证，请先到「账号管理」完成验证后重试';
+  if (/IDLE_USER_UNAUTHORIZED|PERMISSION_DENIED/i.test(normalized) || /无权限/.test(text)) return '闲鱼拒绝了本次操作（无权限），该账号当前无法在网页端执行此操作';
+  if (text) return text.slice(0, 120);
+  if (normalized && !/^BATCH_ITEM/i.test(normalized)) return normalized;
+  return '';
+}
+
+function describeFailure(response: MtopResult): string {
+  const message = (response.message ?? '').trim();
+  if (/FAIL_SYS_USER_VALIDATE|RGV587/i.test(message)) return '闲鱼要求安全验证，请先到「账号管理」完成验证后重试';
+  if (response.errorCode === 'CREDENTIAL_MISSING' || response.errorCode === 'SESSION_EXPIRED' || response.errorCode === 'MTOP_TOKEN_MISSING' || response.errorCode === 'MTOP_TOKEN_EXPIRED') return '闲鱼登录态已失效，请先到「账号管理」重新登录该账号';
+  if (message) return message.slice(0, 120);
+  return response.errorCode ?? '未知错误';
+}

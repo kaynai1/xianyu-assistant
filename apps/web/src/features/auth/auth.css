@@ -1,0 +1,19 @@
+.auth-gate { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; background: var(--bg); }
+.auth-card { width: min(460px, 100%); padding: 28px; box-shadow: var(--shadow-card); }
+.auth-form, .auth-state { display: grid; gap: 16px; }
+.auth-form-heading { display: grid; gap: 7px; margin-bottom: 4px; }
+.auth-form-heading h1, .auth-state h1 { margin: 0; color: var(--text); font-size: 26px; }
+.auth-form-heading p:not(.eyebrow), .auth-state p:not(.eyebrow) { margin: 0; color: var(--sub); line-height: 1.6; font-size: 13px; }
+.auth-remember { display: flex; align-items: center; gap: 8px; margin: -6px 0 12px; color: var(--text); font-size: 13px; line-height: 1.5; cursor: pointer; user-select: none; }
+.auth-remember input { flex: 0 0 auto; width: 15px; height: 15px; margin: 0; accent-color: #245A8D; cursor: pointer; }
+.auth-remember span { font-weight: 600; }
+.auth-remember small { margin-left: auto; color: var(--sub); font-size: 11px; font-weight: 400; text-align: right; }
+.auth-submit { width: 100%; margin-top: 4px; }
+.auth-state { justify-items: start; }
+
+.auth-form .ui-input-control[aria-invalid="true"]{border-color:var(--danger);box-shadow:0 0 0 2px rgba(180,35,24,.1)}
+.auth-form{row-gap:0}
+.auth-form-heading{margin-bottom:16px}
+.auth-form>.ui-field{position:relative;padding-bottom:24px}
+.auth-form>.ui-field>.ui-field-error,.auth-form>.ui-field>.ui-field-message-placeholder{position:absolute;left:0;right:0;bottom:3px;min-height:18px}
+.auth-form>.btn+.btn{margin-top:12px}

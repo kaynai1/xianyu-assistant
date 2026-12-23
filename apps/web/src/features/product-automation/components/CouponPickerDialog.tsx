@@ -1,0 +1,51 @@
+import { useEffect, useMemo, useState } from 'react';
+import { SearchField } from '../../../shared/ui/SearchField';
+import type { AutomationCoupon } from '../types';
+
+export function CouponPickerDialog({ open, title, subtitle, coupons, selectedIds, onCancel, onSave }: {
+  open: boolean;
+  title: string;
+  subtitle: string;
+  coupons: AutomationCoupon[];
+  selectedIds: string[];
+  onCancel: () => void;
+  onSave: (ids: string[]) => void;
+}) {
+  const [draftIds, setDraftIds] = useState<string[]>(selectedIds);
+  const [availableSearch, setAvailableSearch] = useState('');
+  const [selectedSearch, setSelectedSearch] = useState('');
+  useEffect(() => {
+    if (open) {
+      setDraftIds(selectedIds);
+      setAvailableSearch('');
+      setSelectedSearch('');
+    }
+  }, [open, selectedIds]);
+  const visibleDraftIds = useMemo(() => [...new Set(draftIds.filter((id) => coupons.some((coupon) => coupon.id === id)))], [coupons, draftIds]);
+  const selectedSet = useMemo(() => new Set(visibleDraftIds), [visibleDraftIds]);
+  const available = coupons.filter((coupon) => matches(coupon, availableSearch)).sort(compareCoupons);
+  const selected = coupons.filter((coupon) => selectedSet.has(coupon.id) && matches(coupon, selectedSearch)).sort(compareCoupons);
+  const toggleDraft = (id: string) => setDraftIds((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]);
+  const addAll = () => setDraftIds((previous) => [...new Set([...previous, ...available.map((coupon) => coupon.id)])]);
+  const removeIds = (ids: string[]) => setDraftIds((previous) => previous.filter((id) => !ids.includes(id)));
+  if (!open) return null;
+  return <div className="coupons-modal-backdrop product-automation-coupon-picker-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+    <section className="coupons-modal coupons-relation-modal coupon-picker-modal card" role="dialog" aria-modal="true" aria-label={title} data-testid="coupon-picker-dialog">
+      <header><div><p className="eyebrow">Coupon Relation</p><h2>{title}</h2><p>{subtitle}</p></div><button className="icon-button" type="button" aria-label="关闭卡券选择" onClick={onCancel}>×</button></header>
+      <div className="coupons-relation-grid coupon-picker-grid">
+        <CouponPane title="待选卡券" count={available.length} search={availableSearch} onSearch={setAvailableSearch} coupons={available} selectedIds={visibleDraftIds} empty="没有符合条件的待选卡券" onToggle={(coupon) => toggleDraft(coupon.id)} onSelectAll={addAll} selectAllLabel="全选当前结果" placeholder="搜索卡券名称或 ID" />
+        <CouponPane title="已选卡券" count={selected.length} search={selectedSearch} onSearch={setSelectedSearch} coupons={selected} empty="暂无已选卡券，请从左侧选择" onRemove={(coupon) => removeIds([coupon.id])} placeholder="搜索已选卡券" />
+      </div>
+      <footer className="coupon-picker-footer"><span className="coupon-picker-footer-note">可多选卡券，保存后将按选择结果执行自动化。</span><div><button className="btn ghost" type="button" onClick={onCancel}>取消</button><button className="btn primary" type="button" data-testid="save-coupon-selection" onClick={() => onSave(visibleDraftIds)}>保存（{visibleDraftIds.length} 个）</button></div></footer>
+    </section>
+  </div>;
+}
+
+function CouponPane({ title, count, search, onSearch, coupons, selectedIds = [], empty, onToggle, onRemove, onSelectAll, selectAllLabel, placeholder }: { title: string; count: number; search: string; onSearch: (value: string) => void; coupons: AutomationCoupon[]; selectedIds?: string[]; empty: string; onToggle?: (coupon: AutomationCoupon) => void; onRemove?: (coupon: AutomationCoupon) => void; onSelectAll?: () => void; selectAllLabel?: string; placeholder: string }) {
+  const selectedPane = Boolean(onRemove);
+  return <div className="coupons-relation-pane coupon-picker-pane coupon-transfer-pane"><div className="coupons-relation-pane-head"><strong>{title}</strong>{onSelectAll && <button className="btn ghost btn-small coupon-picker-select-all" type="button" onClick={onSelectAll}>{selectAllLabel}</button>}<span>{count} 个</span><SearchField className="coupons-relation-search" aria-label={`搜索${title}`} value={search} onChange={(event) => onSearch(event.target.value)} placeholder={placeholder} /></div><div className="coupons-relation-scroll">{coupons.length ? coupons.map((coupon) => selectedPane ? <div className="coupons-relation-item coupon-picker-item coupon-item active selected" key={coupon.id}><span className="coupons-relation-item-label coupon-item-main"><strong>{coupon.label}</strong><small>{coupon.typeLabel}</small></span><button className="btn ghost btn-small coupons-relation-remove coupon-remove" type="button" aria-label={`移除${coupon.label}`} onClick={() => onRemove?.(coupon)}>×</button></div> : <button type="button" className={`coupons-relation-item coupon-picker-item coupon-item${selectedIds.includes(coupon.id) ? ' active' : ''}`} key={coupon.id} aria-label={`选择${coupon.label}`} aria-pressed={selectedIds.includes(coupon.id)} onClick={() => onToggle?.(coupon)}><span className="coupon-choice-mark" aria-hidden="true">{selectedIds.includes(coupon.id) ? '☑' : '□'}</span><span className="coupons-relation-item-label coupon-item-main"><strong>{coupon.label}</strong><small>{coupon.typeLabel}</small></span></button>) : <div className="coupons-relation-state"><p className="coupons-empty-note">{empty}</p></div>}</div></div>;
+}
+
+function matches(coupon: AutomationCoupon, query: string) { const normalized = query.trim().toLowerCase(); return !normalized || `${coupon.label} ${coupon.id} ${coupon.typeLabel}`.toLowerCase().includes(normalized); }
+function compareCoupons(left: AutomationCoupon, right: AutomationCoupon) { return couponTypeRank(left) - couponTypeRank(right) || left.label.localeCompare(right.label, 'zh-CN'); }
+function couponTypeRank(coupon: AutomationCoupon) { return coupon.typeLabel === '数据卡' ? 0 : coupon.typeLabel === 'API 卡' ? 1 : 2; }

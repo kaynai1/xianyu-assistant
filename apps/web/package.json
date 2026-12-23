@@ -1,0 +1,52 @@
+{
+  "name": "xianyu-agent-web",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "test": "vitest run",
+    "test:e2e:chrome": "node scripts/e2e-chrome.mjs",
+    "test:e2e:verification": "node --import tsx scripts/e2e-manual-verification.mjs && node --import tsx scripts/e2e-verification-boundaries.mjs && npm run test:e2e:verification:native",
+    "test:e2e:chrome:account-feedback": "node --import tsx scripts/e2e-account-feedback.mjs",
+    "test:e2e:chrome:account-overview": "node --import tsx scripts/e2e-account-overview.mjs",
+    "test:e2e:chrome:brand-block": "node scripts/e2e-brand-block-chrome.mjs",
+    "test:e2e:chrome:dashboard": "node scripts/e2e-dashboard-chrome.mjs",
+    "test:e2e:chrome:dashboard:fullchain": "node scripts/e2e-dashboard-fullchain.mjs",
+    "test:e2e:chrome:products": "node scripts/e2e-products-chrome.mjs",
+    "test:visual:product-publish": "node scripts/visual-regression-product-publish.mjs",
+    "test:e2e:chrome:product-automation": "node scripts/e2e-product-automation-chrome.mjs",
+    "test:visual:product-automation": "node scripts/visual-regression-product-automation.mjs",
+    "test:e2e:chrome:coupons": "node scripts/e2e-coupons-chrome.mjs",
+    "test:e2e:chrome:messages": "node scripts/e2e-messages-chrome.mjs",
+    "test:e2e:chrome:workspace": "node scripts/e2e-workspace-real.mjs",
+    "test:e2e:chrome:workspace:pi": "node scripts/e2e-workspace-chatgpt-postgres.mjs",
+    "test:e2e:chrome:workspace:skill-share": "node scripts/e2e-workspace-skill-share-postgres.mjs",
+    "test:e2e:chrome:workspace:coupon-auto-delivery": "node scripts/e2e-workspace-coupon-auto-delivery-postgres.mjs",
+    "test:e2e:chrome:orders": "node scripts/e2e-orders-chrome.mjs",
+    "test:e2e:chrome:settings": "node scripts/e2e-settings-chrome.mjs",
+    "test:e2e:chrome:account-proxy": "node scripts/e2e-account-proxy-chrome.mjs",
+    "test:e2e:chrome:settings:openai": "node scripts/e2e-settings-openai-chrome.mjs",
+    "test:e2e:chrome:agent-dynamics": "node scripts/e2e-agent-dynamics-chrome.mjs",
+    "test:e2e:chrome:account-delete": "node --import tsx scripts/e2e-account-hard-delete.mjs",
+    "test:e2e:verification:native": "node --import tsx scripts/e2e-native-verification.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-markdown": "10.1.0",
+    "rehype-sanitize": "6.0.0",
+    "remark-gfm": "4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "6.1.1",
+    "typescript": "7.0.2",
+    "vite": "8.2.2",
+    "vitest": "5.0.1"
+  }
+}
