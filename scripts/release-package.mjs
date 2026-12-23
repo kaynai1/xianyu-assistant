@@ -47,7 +47,8 @@ try {
   const data = fs.readFileSync(zipPath);
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
   if (data.length > 20 * 1024 * 1024) throw new Error(`更新包过大（${(data.length / 1048576).toFixed(1)} MB），超过 jsDelivr 单文件 20MB 限制`);
-  const manifest = { version, publishedAt: new Date().toISOString(), notes, bundle: { fileName, size: data.length, sha256 } };
+  const repo = process.env.UPDATE_REPO || 'kaynai1/xianyu-assistant';
+  const manifest = { version, publishedAt: new Date().toISOString(), notes, bundle: { fileName, size: data.length, sha256, url: `https://github.com/${repo}/releases/download/v${version}/${fileName}` } };
   fs.writeFileSync(path.join(updatesDir, 'update.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   console.log(JSON.stringify({ version, fileName, size: data.length, sha256, manifest: path.join(updatesDir, 'update.json') }, null, 2));
 } finally {
