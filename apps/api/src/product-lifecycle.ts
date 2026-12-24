@@ -101,11 +101,35 @@ export class ProductLifecycleService {
   }
 
   async polish(input: { adminId: string; accountId: string; productIds: string[]; requestId: string; traceId: string }): Promise<ProductLifecycleResult> {
-    const targets = await this.resolveTargets(input.adminId, input.accountId, input.productIds);
+    const primaryTargets = await this.resolveTargets(input.adminId, input.accountId, input.productIds);
+    // One click polishes the same product on every bound account: grouped items first, otherwise same-title active listings.
+    const targets = [...primaryTargets];
+    const seen = new Set(targets.map((target) => target.product.id));
+    try {
+      const accounts = (await this.store.listAccounts(input.adminId, { page: 1, pageSize: 100 })).items.filter((account) => account.id !== input.accountId && account.status !== 'disabled' && account.status !== 'expired' && !account.riskEpisode);
+      const titleKey = (title: string) => title.trim().toLowerCase().replace(/\s+/g, '');
+      for (const primary of primaryTargets) {
+        for (const account of accounts) {
+          let match = await this.store.findGroupedProductForAccount(input.adminId, primary.product.id, account.id);
+          if (!match) {
+            const listed = await this.store.listProducts(input.adminId, { accountId: account.id, page: 1, pageSize: 200 });
+            const key = titleKey(primary.product.title);
+            match = listed.items.find((item) => item.status !== 'archived' && String(item.externalProductRef ?? '').trim() && titleKey(item.title) === key);
+          }
+          if (!match || seen.has(match.id) || match.status === 'archived') continue;
+          const itemId = String(match.externalProductRef ?? '').trim();
+          if (!itemId) continue;
+          seen.add(match.id);
+          targets.push({ product: match, itemId });
+        }
+      }
+    } catch (error) {
+      console.warn(JSON.stringify({ component: 'product-lifecycle', event: 'polish_expand_failed', accountId: input.accountId, message: error instanceof Error ? error.message : String(error) }));
+    }
     const results: ProductLifecycleItemResult[] = [];
     for (const target of targets) {
       if (target.product.status === 'archived') { results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: false, message: '商品已下架，无法擦亮' }); continue; }
-      const response = await this.xianyu.polishItem(input.adminId, input.accountId, target.itemId);
+      const response = await this.xianyu.polishItem(input.adminId, target.product.accountId, target.itemId);
       if (response.success) {
         results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: true });
       } else {

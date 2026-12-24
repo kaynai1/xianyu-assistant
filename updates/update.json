@@ -1,11 +1,11 @@
 {
-  "version": "1.1.10",
-  "publishedAt": "2026-12-24T11:38:35.831Z",
-  "notes": "咸鱼助手 v1.1.10 更新：\n• 体验优化：编辑同步、重发更新、同款分组、定时任务、批量群发等弹窗现在都支持按 Esc 键关闭（已保存/发送中时不会误关）\n• 设置页新增叮咚提示音「试听提示音」按钮，可直接检查音量\n• 聊天顶部当买家昵称未同步时，副标题不再重复显示同一个用户 ID，改为提示「对方昵称未同步，已用用户 ID 显示」",
+  "version": "1.1.11",
+  "publishedAt": "2026-12-24T11:47:28.242Z",
+  "notes": "咸鱼助手 v1.1.11 更新：\n• 修复买家昵称/头像不同步：系统占位文案（如「买家已拍下，待付款」）不再当作昵称，改用闲鱼用户资料接口补全真实昵称与头像（user.query 被风控时自动回退 page.head 接口），且这些只读资料查询失败不会再影响账号在线状态\n• 擦亮支持一键同步所有账号同款：点一次「擦亮」会自动找到其他已绑定账号上的同款商品（优先同款分组，其次同标题在售商品）一起擦亮，提示显示总件数及失败原因",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.10.zip",
-    "size": 1159641,
-    "sha256": "8a16b8b4926a1f1f0a7ed5452060f38ec1975624e27f4f08746700ac99c9a8c2",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.10/xianyu-assistant-update-1.1.10.zip"
+    "fileName": "xianyu-assistant-update-1.1.11.zip",
+    "size": 1160993,
+    "sha256": "874053c530975e5785a8a894a19706ef8f60bef729b929cb2d97859dcb771327",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.11/xianyu-assistant-update-1.1.11.zip"
   }
 }

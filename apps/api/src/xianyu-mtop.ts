@@ -197,6 +197,23 @@ export class XianyuMtopClient {
     return { success: result.success, accountInvalid: result.accountInvalid, errorCode: result.errorCode, message: result.message, buyerDisplayName: stringAt(userInfo, ['fishNick', 'nick', 'nickname', 'userNick', 'displayName']), buyerAvatarUrl: stringAt(userInfo, ['logo', 'avatar', 'avatarUrl', 'headPic', 'userAvatar']) };
   }
 
+  /**
+   * Public profile fallback (mtop.idle.web.user.page.head) used when the IM-scoped
+   * user.query endpoint is risk-challenged. Returns the display name and avatar for a user id.
+   */
+  async fetchUserHead(adminId: string, accountId: string, userId: string): Promise<{ success: boolean; accountInvalid: boolean; errorCode?: string; message?: string; buyerDisplayName?: string; buyerAvatarUrl?: string }> {
+    const normalizedUserId = String(userId ?? '').trim();
+    if (!normalizedUserId) return { success: false, accountInvalid: false, errorCode: 'USER_ID_MISSING' };
+    const result = await this.call(adminId, accountId, 'mtop.idle.web.user.page.head', '1.0', { self: false, userId: normalizedUserId }, { spm_cnt: 'a21ybx.im.0.0' });
+    const data = recordAt(result.response, ['data']);
+    const module = recordAt(data, ['module']);
+    const base = recordAt(module, ['base']);
+    const avatarRecord = recordAt(base, ['avatar']);
+    const displayName = stringAt(base, ['displayName', 'nick', 'nickName', 'name', 'fishNick']) ?? stringAt(data, ['displayName', 'nick', 'nickName', 'name', 'fishNick']);
+    const avatarUrl = stringAt(avatarRecord ?? base, ['avatar', 'avatarUrl', 'url', 'logo']) ?? stringAt(data, ['avatar', 'avatarUrl', 'logo']);
+    return { success: result.success, accountInvalid: result.accountInvalid, errorCode: result.errorCode, message: result.message, buyerDisplayName: displayName, buyerAvatarUrl: avatarUrl };
+  }
+
   async uploadChatImage(adminId: string, accountId: string, filename: string, contentType: string, data: Buffer): Promise<XianyuChatImageUploadResult> {
     const api = 'stream-upload.goofish.com/api/upload.api';
     const startedAt = new Date().toISOString();

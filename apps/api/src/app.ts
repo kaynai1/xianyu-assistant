@@ -533,7 +533,7 @@ export function createApp(config: AppConfig = loadConfig(), options: CreateAppOp
     },
     onFailure: async ({ adminId, accountId, api, errorCode, message, accountInvalid, recoveryRequest, credential }) => {
       console.warn(JSON.stringify({ component: 'xianyu-mtop', event: 'external_failure', adminId, accountId, api, errorCode, accountInvalid, message: message?.slice(0, 160) }));
-      if (api === 'mtop.taobao.idlemessage.pc.user.query') {
+      if (api === 'mtop.taobao.idlemessage.pc.user.query' || api === 'mtop.idle.web.user.page.head') {
         // Buyer profile lookup only decorates conversation rows (nickname/avatar). Any platform
         // challenge/failure on this optional read must not flip the whole account to
         // verification_required or degraded (which shows "消息连接未确认") on startup or chat refresh.

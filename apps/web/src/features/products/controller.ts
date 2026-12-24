@@ -249,7 +249,7 @@ export function useProductsController(options: { api?: ProductsApi; initialFilte
         return { ok: false, okCount, failed: failed.map((item) => ({ productId: item.productId, message: item.message || '未知原因' })), message };
       }
       setMutation({ phase: 'success', error: null });
-      return { ok: true, okCount, failed: [], message: `已${verb} ${okCount} 件商品` };
+      return { ok: true, okCount, failed: [], message: action === 'polish' && okCount > 1 ? `已擦亮 ${okCount} 件商品（含其他账号同款）` : `已${verb} ${okCount} 件商品` };
     } catch (error) {
       const rawMessage = error instanceof Error && error.message ? error.message : toProductsMutationError(error).message;
       const message = `${verb}失败：${rawMessage}`;

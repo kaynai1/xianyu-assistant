@@ -124,7 +124,7 @@ export class XianyuImService {
       // types: some rows include the avatar but omit the nickname and others
       // include neither. Enrich whenever either identity field is missing so
       // the list does not silently fall back to a numeric buyer id.
-      const enrichTargets = parsedItems.filter((item) => !item.buyerAvatarUrl || !item.buyerDisplayName);
+      const enrichTargets = parsedItems.filter((item) => !item.buyerAvatarUrl || !item.buyerDisplayName || isPlaceholderBuyerName(item.buyerDisplayName));
       const enrichedEntries: Array<readonly [string, typeof parsedItems[number]]> = [];
       // Resolve every incomplete row, but keep the external profile calls bounded
       // so a large conversation page does not create an unbounded request burst.
@@ -1287,27 +1287,38 @@ export class XianyuImService {
   private async enrichConversationIdentity(adminId: string, accountId: string, parsed: { externalConversationRef: string; buyerRef: string; buyerDisplayName?: string; buyerAvatarUrl?: string; itemRef?: string; itemTitle?: string; itemImageUrl?: string; unreadCount?: number; lastMessagePreview?: string; lastMessageAt?: string }): Promise<typeof parsed> {
     const cacheKey = `${accountId}:${parsed.externalConversationRef}`;
     const cached = this.identityCache.get(cacheKey);
-    if (cached) return { ...parsed, ...cached };
-    if (parsed.buyerAvatarUrl && parsed.buyerDisplayName) {
-      this.identityCache.set(cacheKey, { buyerDisplayName: parsed.buyerDisplayName, buyerAvatarUrl: parsed.buyerAvatarUrl });
-      return parsed;
+    if (cached && cached.buyerDisplayName && !isPlaceholderBuyerName(cached.buyerDisplayName) && cached.buyerAvatarUrl) return { ...parsed, buyerDisplayName: cached.buyerDisplayName, buyerAvatarUrl: cached.buyerAvatarUrl };
+    const realName = (value: string | undefined): string | undefined => (value && !isPlaceholderBuyerName(value) ? value : undefined);
+    const initialName = realName(parsed.buyerDisplayName);
+    if (initialName && parsed.buyerAvatarUrl) {
+      this.identityCache.set(cacheKey, { buyerDisplayName: initialName, buyerAvatarUrl: parsed.buyerAvatarUrl });
+      return { ...parsed, buyerDisplayName: initialName };
     }
-    if ((this.identityLookupSuspendedUntil.get(accountId) ?? 0) > Date.now()) return parsed;
-    try {
-      const profile = await withTimeout(this.mtop.fetchChatUserInfo(adminId, accountId, parsed.externalConversationRef), 2_500);
-      if (!profile) return parsed;
-      if (profile.success === false) {
-        if (profile.errorCode === 'ACCOUNT_VALIDATION_REQUIRED' || /FAIL_SYS_USER_VALIDATE|RGV587/i.test(profile.message ?? '')) {
+    let name = initialName;
+    let avatar = parsed.buyerAvatarUrl;
+    if ((this.identityLookupSuspendedUntil.get(accountId) ?? 0) <= Date.now()) {
+      try {
+        const profile = await withTimeout(this.mtop.fetchChatUserInfo(adminId, accountId, parsed.externalConversationRef), 2_500);
+        if (profile?.success) {
+          name = name ?? realName(profile.buyerDisplayName);
+          avatar = avatar ?? profile.buyerAvatarUrl;
+        } else if (profile && (profile.errorCode === 'ACCOUNT_VALIDATION_REQUIRED' || /FAIL_SYS_USER_VALIDATE|RGV587/i.test(profile.message ?? ''))) {
           this.identityLookupSuspendedUntil.set(accountId, Date.now() + 30 * 60_000);
         }
-        return parsed;
-      }
-      const identity = { buyerDisplayName: profile.buyerDisplayName, buyerAvatarUrl: profile.buyerAvatarUrl };
-      if (identity.buyerDisplayName || identity.buyerAvatarUrl) this.identityCache.set(cacheKey, identity);
-      return { ...parsed, buyerDisplayName: parsed.buyerDisplayName ?? identity.buyerDisplayName, buyerAvatarUrl: parsed.buyerAvatarUrl ?? identity.buyerAvatarUrl };
-    } catch {
-      return parsed;
+      } catch { /* fall through to public profile fallback */ }
     }
+    // Fallback: public user profile (page.head). Works even when the IM user.query endpoint is risk-challenged.
+    if ((!name || !avatar) && parsed.buyerRef) {
+      try {
+        const head = await withTimeout(this.mtop.fetchUserHead(adminId, accountId, parsed.buyerRef), 2_500);
+        if (head?.success) {
+          name = name ?? realName(head.buyerDisplayName);
+          avatar = avatar ?? head.buyerAvatarUrl;
+        }
+      } catch { /* ignore */ }
+    }
+    if (name || avatar) this.identityCache.set(cacheKey, { buyerDisplayName: name, buyerAvatarUrl: avatar });
+    return { ...parsed, buyerDisplayName: name, buyerAvatarUrl: avatar };
   }
 
   async handleExternalEvent(adminId: string, event: XianyuImMessageEvent | XianyuImReadReceiptEvent, options: { deferAutoReply?: boolean } = {}): Promise<{ created: boolean; autoReply?: AutoReplyProcessResult; automation?: ProductAutomationImEventResult }> {
@@ -1362,15 +1373,16 @@ export class XianyuImService {
         externalConversationRef: event.externalConversationRef,
         buyerRef: event.senderRef,
       });
-      if (enriched.buyerDisplayName) effectiveEvent = { ...effectiveEvent, senderName: enriched.buyerDisplayName };
+      if (enriched.buyerDisplayName && !isPlaceholderBuyerName(enriched.buyerDisplayName)) effectiveEvent = { ...effectiveEvent, senderName: enriched.buyerDisplayName };
     }
+    const resolvedBuyerName = effectiveEvent.senderName && !isPlaceholderBuyerName(effectiveEvent.senderName) ? effectiveEvent.senderName : undefined;
     if (!conversation && effectiveEvent.direction === 'inbound') {
       conversation = await this.store.upsertExternalConversation({
         adminId,
         accountId: effectiveEvent.accountId,
         externalConversationRef: effectiveEvent.externalConversationRef,
         buyerRef: effectiveEvent.senderRef,
-        buyerDisplayName: effectiveEvent.senderName,
+        buyerDisplayName: resolvedBuyerName,
         itemRef: effectiveEvent.itemRef,
         itemTitle: effectiveEvent.itemTitle,
         itemImageUrl: effectiveEvent.itemImageUrl,
@@ -1393,7 +1405,7 @@ export class XianyuImService {
         accountId: effectiveEvent.accountId,
         externalConversationRef: effectiveEvent.externalConversationRef,
         buyerRef: effectiveEvent.senderRef,
-        buyerDisplayName: effectiveEvent.senderName,
+        buyerDisplayName: resolvedBuyerName ?? (conversation && !isPlaceholderBuyerName(conversation.buyerDisplayName) ? conversation.buyerDisplayName : undefined),
         itemRef: effectiveEvent.itemRef,
         itemTitle: effectiveEvent.itemTitle,
         itemImageUrl: effectiveEvent.itemImageUrl,
@@ -1608,7 +1620,8 @@ function isReadReceiptEvent(event: XianyuImMessageEvent | XianyuImReadReceiptEve
 }
 
 function hasConversationMetadataPatch(conversation: ConversationRecord, event: XianyuImMessageEvent): boolean {
-  return (!conversation.buyerDisplayName && Boolean(event.senderName))
+  const incomingRealName = Boolean(event.senderName) && !isPlaceholderBuyerName(event.senderName);
+  return ((!conversation.buyerDisplayName || isPlaceholderBuyerName(conversation.buyerDisplayName)) && incomingRealName)
     || Boolean(event.itemRef && event.itemRef !== conversation.itemRef)
     || (!conversation.itemTitle && Boolean(event.itemTitle))
     || (!conversation.itemImageUrl && Boolean(event.itemImageUrl));
@@ -1823,6 +1836,12 @@ function matchesIdentity(value: unknown, identities: string | readonly string[])
 function normalizeIdentity(value: unknown): string | undefined {
   const normalized = strip(value);
   return normalized || undefined;
+}
+
+export function isPlaceholderBuyerName(value: string | undefined | null): boolean {
+  const name = String(value ?? '').trim();
+  if (!name) return false;
+  return /^(买家|卖家|对方|系统|用户)(已|申请|发起|确认|取消|修改|提醒|拍下|等待|待)|拍下|待付款|已付款|等待你发货|发起退款|申请退款|确认收货/.test(name);
 }
 
 function strip(value: unknown): string { return String(value ?? '').replace(/@goofish$/, '').trim(); }
