@@ -415,23 +415,32 @@ async function fetchWithTimeout(url, timeoutMs) {
 async function checkForUpdates() {
   const cfg = updateConfig();
   const errors = [];
-  for (const url of cfg.manifestUrls) {
+  // CDN nodes cache independently: jsDelivr may still serve an older manifest for
+  // hours after a release. Ask every route in parallel and keep the newest manifest
+  // instead of trusting whichever node answers first.
+  const results = await Promise.all(cfg.manifestUrls.map(async (url, order) => {
     try {
-      const response = await fetchWithTimeout(url, 6000);
-      if (!response.ok) { errors.push(`${url} -> HTTP ${response.status}`); continue; }
+      const response = await fetchWithTimeout(url, 8000);
+      if (!response.ok) { errors.push(`${url} -> HTTP ${response.status}`); return null; }
       const manifest = JSON.parse(await response.text());
       if (!manifest || typeof manifest.version !== 'string' || !manifest.bundle || typeof manifest.bundle.sha256 !== 'string' || typeof manifest.bundle.fileName !== 'string') {
         throw new Error('更新清单格式不正确');
       }
-      latestManifest = manifest;
-      const hasUpdate = compareVersions(manifest.version, APP_VERSION) > 0;
-      log('updater', `check ok via ${url} latest=${manifest.version} current=${APP_VERSION} hasUpdate=${hasUpdate}\n`);
-      return {
-        ok: true, currentVersion: APP_VERSION, latestVersion: manifest.version, hasUpdate,
-        notes: String(manifest.notes || ''), publishedAt: manifest.publishedAt || '', size: Number(manifest.bundle.size) || 0,
-        sha256: manifest.bundle.sha256, fileName: manifest.bundle.fileName, source: url,
-      };
-    } catch (error) { errors.push(`${url} -> ${error && error.message || error}`); }
+      return { url, order, manifest };
+    } catch (error) { errors.push(`${url} -> ${error && error.message || error}`); return null; }
+  }));
+  const valid = results.filter(Boolean).sort((a, b) => compareVersions(b.manifest.version, a.manifest.version) || a.order - b.order);
+  const best = valid[0];
+  if (best) {
+    const manifest = best.manifest;
+    latestManifest = manifest;
+    const hasUpdate = compareVersions(manifest.version, APP_VERSION) > 0;
+    log('updater', `check ok via ${best.url} latest=${manifest.version} current=${APP_VERSION} hasUpdate=${hasUpdate} (${valid.length}/${cfg.manifestUrls.length} routes answered)\n`);
+    return {
+      ok: true, currentVersion: APP_VERSION, latestVersion: manifest.version, hasUpdate,
+      notes: String(manifest.notes || ''), publishedAt: manifest.publishedAt || '', size: Number(manifest.bundle.size) || 0,
+      sha256: manifest.bundle.sha256, fileName: manifest.bundle.fileName, source: best.url,
+    };
   }
   log('updater', `check failed: ${errors.join(' | ')}\n`);
   return { ok: false, currentVersion: APP_VERSION, error: '连接更新服务器失败，请检查网络后重试', details: errors };
