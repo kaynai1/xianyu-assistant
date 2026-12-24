@@ -13,8 +13,24 @@ interface InboundMessageNotice {
 
 let audioContext: AudioContext | undefined;
 
-/** Synthesizes a short two-tone "ding-dong" chime with the Web Audio API (no asset needed). */
+let dingAudio: HTMLAudioElement | undefined;
+
+/** Plays the bundled ding-dong chime; falls back to Web Audio synthesis if the file cannot play. */
 function playDingDong() {
+  try {
+    dingAudio ??= new Audio('/sounds/dingdong.wav');
+    dingAudio.preload = 'auto';
+    dingAudio.volume = 1;
+    try { dingAudio.currentTime = 0; } catch { /* not loaded yet */ }
+    const playback = dingAudio.play();
+    if (playback && typeof playback.catch === 'function') playback.catch(() => playSynthDingDong());
+  } catch {
+    playSynthDingDong();
+  }
+}
+
+/** Synthesizes a short two-tone "ding-dong" chime with the Web Audio API as a fallback. */
+function playSynthDingDong() {
   try {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;

@@ -7,6 +7,14 @@ const path = require('node:path');
 const net = require('node:net');
 const crypto = require('node:crypto');
 
+// Display name "咸鱼助手" for Windows notifications / toast identity, while keeping the
+// Electron session/localStorage directory on the original path so logins are preserved.
+try {
+  const stableUserData = path.join(app.getPath('appData'), 'FishAgent');
+  app.setName('咸鱼助手');
+  app.setPath('userData', stableUserData);
+} catch { /* ignore */ }
+
 const PORTS = { web: 28765, api: 28766, s3: 28767, pg: 55432, redis: 56379 };
 const CHROME_VERSION = '159.0.8154.112';
 const PG_USER = 'xianyu';
@@ -344,9 +352,10 @@ function registerWindowIpc() {
   ipcMain.handle('fishagent:notify', (_event, payload) => {
     try {
       if (!Notification.isSupported()) return false;
+      try { app.setName('咸鱼助手'); } catch { /* ignore */ }
       const title = String(payload && payload.title ? payload.title : '咸鱼助手').slice(0, 80);
       const body = String(payload && payload.body ? payload.body : '').slice(0, 240);
-      const notification = new Notification({ title, body, icon: appIconPath(), silent: true });
+      const notification = new Notification({ title, body, icon: appIconPath(), silent: false });
       notification.on('click', () => showMainWindow());
       notification.show();
       return true;
@@ -529,7 +538,7 @@ function registerUpdaterIpc() {
   ipcMain.handle('fishagent:updater:check', () => checkForUpdates());
   ipcMain.handle('fishagent:updater:download', () => downloadUpdate());
   ipcMain.handle('fishagent:updater:install', () => installUpdate());
-  ipcMain.handle('fishagent:updater:version', () => ({ version: APP_VERSION }));
+  ipcMain.handle('fishagent:updater:version', () => ({ version: APP_VERSION, name: app.getName() }));
 }
 
 function createWindow() {
@@ -541,7 +550,9 @@ function createWindow() {
     title: '咸鱼助手',
     icon: appIconPath(),
     frame: false,
-    backgroundColor: '#eef1fb',
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
     show: false,
     webPreferences: {
       contextIsolation: true,
@@ -612,7 +623,7 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
     stopServices().finally(() => app.exit(0));
   });
-  app.whenReady().then(() => { try { app.setAppUserModelId('com.xianyu.assistant'); } catch { /* ignore */ } registerRememberedLoginIpc(); registerWindowIpc(); registerUpdaterIpc(); createTray(); return boot(); });
+  app.whenReady().then(() => { try { app.setName('咸鱼助手'); app.setPath('userData', path.join(app.getPath('appData'), 'FishAgent')); app.setAppUserModelId('XianyuAssistant.Desktop'); } catch { /* ignore */ } registerRememberedLoginIpc(); registerWindowIpc(); registerUpdaterIpc(); createTray(); return boot(); });
   // Keep running in the system tray when the window is closed; quitting goes through the tray menu.
   app.on('window-all-closed', () => { /* stay alive in tray */ });
 }

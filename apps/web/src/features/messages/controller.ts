@@ -35,7 +35,7 @@ export function normalizeError(error: unknown): MessagesError {
   return { code: 'UNKNOWN', message: error instanceof Error ? error.message : '消息加载失败，请重试。', retryable: true };
 }
 
-export interface MessagesController { state: MessagesState; setActiveConversation: (conversationId?: string) => void; reload: (options?: { preserveData?: boolean; refreshExternal?: boolean }) => Promise<void>; loadMoreConversations: () => Promise<void>; loadMoreMessages: () => Promise<void>; retryRealtime: () => void; sendMessage: (text: string) => Promise<void>; sendImage: (file: File) => Promise<void>; }
+export interface MessagesController { state: MessagesState; setActiveConversation: (conversationId?: string) => void; reload: (options?: { preserveData?: boolean; refreshExternal?: boolean }) => Promise<void>; loadMoreConversations: () => Promise<void>; loadMoreMessages: () => Promise<void>; retryRealtime: () => void; sendMessage: (text: string) => Promise<void>; sendImage: (file: File) => Promise<void>; setTradeRole: (tradeRole: 'seller' | 'buyer') => Promise<void>; }
 
 /**
  * A socket can emit `close` after a replacement socket has already opened.
@@ -60,6 +60,9 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
   const accountId = options.accountId;
   const enabled = options.enabled ?? true;
   const [state, setState] = useState<MessagesState>({ accountId, listPhase: 'idle', loadingMore: false, hasMore: false, nextCursor: undefined, timelinePhase: 'idle', realtimePhase: 'closed', conversations: [], messages: [], cursor: 0, hasMoreHistory: false, loadingMoreHistory: false, historyCursor: undefined, sendPhase: 'idle', error: null });
+  const conversationsRef = useRef<typeof state.conversations>([]);
+  conversationsRef.current = state.conversations;
+  const resolveConversationAccountId = useCallback((conversationId: string) => conversationsRef.current.find((item) => item.conversationId === conversationId)?.accountId ?? accountId, [accountId]);
   const socketRef = useRef<{ close: () => void } | null>(null);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestId = useRef(0);
@@ -83,15 +86,16 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
     retryTimerRef.current = null;
   }, []);
 
-  const connectRealtime = useCallback((conversationId: string, cursor: number) => {
+  const connectRealtime = useCallback((conversationId: string, cursor: number, explicitAccountId?: string) => {
     closeRealtime();
-    if (!accountId) return;
+    const targetAccountId = explicitAccountId ?? resolveConversationAccountId(conversationId);
+    if (!targetAccountId) return;
     intentionalCloseRef.current = false;
     const generation = socketGenerationRef.current!.begin();
     cursorRef.current = cursor;
     setState((previous) => ({ ...previous, realtimePhase: reconnectAttempt.current > 0 ? 'reconnecting' : 'connecting' }));
     socketRef.current = api.openRealtime({
-      accountId, conversationId, cursor,
+      accountId: targetAccountId, conversationId, cursor,
       onOpen: () => {
         if (!socketGenerationRef.current!.isCurrent(generation)) return;
         reconnectAttempt.current = 0;
@@ -102,7 +106,7 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
       },
       onEvent: (event: RealtimeEvent) => {
         if (!socketGenerationRef.current!.isCurrent(generation)) return;
-        if (event.accountId !== accountId || event.conversationId !== conversationId) return;
+        if (event.accountId !== targetAccountId || event.conversationId !== conversationId) return;
         if (seenEventIdsRef.current.has(event.eventId)) return;
         seenEventIdsRef.current = new Set(seenEventIdsRef.current).add(event.eventId);
         setState((previous) => {
@@ -123,13 +127,14 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
         const attempt = ++reconnectAttempt.current;
         if (attempt > 5) { setState((previous) => ({ ...previous, realtimePhase: 'timeout', error: { code: 'REALTIME_TIMEOUT', message: '实时连接多次失败，请稍后重试。', retryable: true } })); return; }
         setState((previous) => ({ ...previous, realtimePhase: 'reconnecting' }));
-        retryTimerRef.current = setTimeout(() => connectRealtime(conversationId, cursorRef.current), Math.min(1000 * attempt, 5000));
+        retryTimerRef.current = setTimeout(() => connectRealtime(conversationId, cursorRef.current, targetAccountId), Math.min(1000 * attempt, 5000));
       },
     });
-  }, [accountId, api, closeRealtime]);
+  }, [api, closeRealtime, resolveConversationAccountId]);
 
   const loadTimeline = useCallback(async (conversationId: string, refreshExternal?: boolean) => {
-    if (!accountId) return;
+    const targetAccountId = resolveConversationAccountId(conversationId);
+    if (!targetAccountId) return;
     const currentRequest = ++requestId.current;
     closeRealtime();
     timelineConversationRef.current = conversationId;
@@ -138,31 +143,30 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
     seenEventIdsRef.current = new Set();
     cursorRef.current = 0;
     try {
-      const result = await api.listMessages({ accountId, conversationId, limit: 100, refreshExternal });
+      const result = await api.listMessages({ accountId: targetAccountId, conversationId, limit: 100, refreshExternal });
       if (currentRequest !== requestId.current) return;
       cursorRef.current = result.latestCursor;
       timelineLoadedRef.current = true;
       setState((previous) => ({ ...previous, timelinePhase: result.items.length === 0 ? 'empty' : 'success', messages: mergeTimelineMessages([], result.items), cursor: result.latestCursor, hasMoreHistory: result.hasMoreHistory, historyCursor: result.historyCursor, loadingMoreHistory: false, realtimePhase: 'connecting', error: null }));
       if (api.markConversationRead) {
-        void api.markConversationRead({ accountId, conversationId }).then((conversation) => {
+        void api.markConversationRead({ accountId: targetAccountId, conversationId }).then((conversation) => {
           if (!conversation || currentRequest !== requestId.current || activeIdRef.current !== conversationId) return;
           setState((previous) => ({ ...previous, conversations: mergeConversation(previous.conversations, conversation) }));
         }).catch(() => undefined);
       }
-      connectRealtime(conversationId, result.latestCursor);
+      connectRealtime(conversationId, result.latestCursor, targetAccountId);
     } catch (error) {
       if (currentRequest !== requestId.current) return;
       const normalized = normalizeError(error);
       setState((previous) => ({ ...previous, timelinePhase: normalized.code === 'FORBIDDEN' ? 'forbidden' : 'error', realtimePhase: normalized.code === 'FORBIDDEN' ? 'forbidden' : 'closed', error: normalized }));
     }
-  }, [accountId, api, closeRealtime, connectRealtime]);
+  }, [api, closeRealtime, connectRealtime, resolveConversationAccountId]);
 
   const reload = useCallback(async (options: { preserveData?: boolean; refreshExternal?: boolean } = {}) => {
     const preserveData = options.preserveData ?? false;
     const refreshExternal = Object.prototype.hasOwnProperty.call(options, 'refreshExternal') ? options.refreshExternal : true;
     const currentRequest = ++requestId.current;
     closeRealtime();
-    if (!accountId) { setState({ accountId, listPhase: 'empty', loadingMore: false, hasMore: false, nextCursor: undefined, timelinePhase: 'idle', realtimePhase: 'closed', conversations: [], activeConversationId: undefined, messages: [], cursor: 0, hasMoreHistory: false, loadingMoreHistory: false, historyCursor: undefined, sendPhase: 'idle', error: null }); return; }
     seenEventIdsRef.current = new Set();
     cursorRef.current = 0;
     setState((previous) => ({ ...previous, accountId, listPhase: preserveData && previous.accountId === accountId ? previous.listPhase : 'loading', loadingMore: false, hasMore: preserveData ? previous.hasMore : false, nextCursor: preserveData ? previous.nextCursor : undefined, timelinePhase: preserveData ? previous.timelinePhase : 'idle', realtimePhase: 'closed', conversations: preserveData ? previous.conversations : [], messages: preserveData ? previous.messages : [], cursor: preserveData ? previous.cursor : 0, hasMoreHistory: preserveData ? previous.hasMoreHistory : false, loadingMoreHistory: false, historyCursor: preserveData ? previous.historyCursor : undefined, sendPhase: 'idle', sendError: undefined, error: null }));
@@ -181,7 +185,7 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
   }, [accountId, api, closeRealtime, loadTimeline]);
 
   const loadMoreConversations = useCallback(async () => {
-    if (!accountId || !state.hasMore || !state.nextCursor || state.loadingMore) return;
+    if (!state.hasMore || !state.nextCursor || state.loadingMore) return;
     const currentRequest = requestId.current;
     setState((previous) => ({ ...previous, loadingMore: true, error: null }));
     try {
@@ -200,11 +204,11 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
 
   const loadMoreMessages = useCallback(async () => {
     const conversationId = activeIdRef.current;
-    if (!accountId || !conversationId || !state.hasMoreHistory || !state.historyCursor || state.loadingMoreHistory) return;
+    if (!conversationId || !state.hasMoreHistory || !state.historyCursor || state.loadingMoreHistory) return;
     const currentRequest = requestId.current;
     setState((previous) => ({ ...previous, loadingMoreHistory: true, error: null }));
     try {
-      const result = await api.listMessages({ accountId, conversationId, beforeCursor: state.historyCursor, limit: 100 });
+      const result = await api.listMessages({ accountId: resolveConversationAccountId(conversationId), conversationId, beforeCursor: state.historyCursor, limit: 100 });
       if (currentRequest !== requestId.current || activeIdRef.current !== conversationId) return;
       setState((previous) => ({
         ...previous,
@@ -219,7 +223,7 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
       const normalized = normalizeError(error);
       setState((previous) => ({ ...previous, loadingMoreHistory: false, error: normalized }));
     }
-  }, [accountId, api, state.hasMoreHistory, state.historyCursor, state.loadingMoreHistory]);
+  }, [api, resolveConversationAccountId, state.hasMoreHistory, state.historyCursor, state.loadingMoreHistory]);
 
   // WebSocket is the primary realtime transport. Reconcile the active
   // conversation with the cursor endpoint as a low-frequency safety net so a
@@ -227,13 +231,14 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
   // operator staring at stale messages until a manual refresh.
   useEffect(() => {
     const conversationId = state.activeConversationId;
-    if (!enabled || !accountId || !conversationId || state.timelinePhase === 'idle') return;
+    if (!enabled || !conversationId || state.timelinePhase === 'idle') return;
+    const convAccountId = resolveConversationAccountId(conversationId);
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const reconcile = async () => {
       try {
         let cursor = cursorRef.current;
-        let result = await api.listMessages({ accountId, conversationId, cursor, limit: 100 });
+        let result = await api.listMessages({ accountId: convAccountId, conversationId, cursor, limit: 100 });
         // Drain more than one page when several events accumulated while the
         // socket was unavailable. Never jump straight to latestCursor before
         // consuming the returned page cursors, otherwise messages after the
@@ -242,7 +247,7 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
         let guard = 0;
         while (result.hasMore && result.nextCursor !== undefined && result.nextCursor > cursor && guard < 20) {
           cursor = result.nextCursor;
-          result = await api.listMessages({ accountId, conversationId, cursor, limit: 100 });
+          result = await api.listMessages({ accountId: convAccountId, conversationId, cursor, limit: 100 });
           batches.push(result);
           guard += 1;
         }
@@ -269,13 +274,13 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [accountId, api, state.activeConversationId, state.timelinePhase]);
+  }, [api, resolveConversationAccountId, state.activeConversationId, state.timelinePhase]);
 
   // The realtime socket is scoped to the selected conversation. Reconcile the
   // local conversation index separately so a buyer message in another thread
   // updates preview/unread/order without requiring the operator to open it.
   useEffect(() => {
-    if (!enabled || !accountId || !['success', 'empty'].includes(state.listPhase)) return;
+    if (!enabled || !['success', 'empty'].includes(state.listPhase)) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const reconcile = async () => {
@@ -335,33 +340,44 @@ export function useMessagesController(options: { api?: MessagesApi; accountId?: 
 
   const sendMessage = useCallback(async (text: string) => {
     const conversationId = state.activeConversationId;
-    if (!accountId || !conversationId || !text.trim()) return;
+    if (!conversationId || !text.trim()) return;
+    const convAccountId = resolveConversationAccountId(conversationId);
+    if (!convAccountId) return;
     const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     setState((previous) => ({ ...previous, sendPhase: 'submitting', sendError: undefined }));
     try {
-      const message = await withMessageSendTimeout(api.sendMessage({ accountId, conversationId, text: text.trim(), idempotencyKey }));
+      const message = await withMessageSendTimeout(api.sendMessage({ accountId: convAccountId, conversationId, text: text.trim(), idempotencyKey }));
       setState((previous) => ({ ...previous, messages: previous.activeConversationId === conversationId && !previous.messages.some((item) => item.messageId === message.messageId) ? [...previous.messages, message] : previous.messages, sendPhase: 'sent', sendError: undefined }));
     } catch (error) {
       setState((previous) => ({ ...previous, sendPhase: 'error', sendError: normalizeError(error).message }));
       throw error;
     }
-  }, [accountId, api, state.activeConversationId]);
+  }, [api, resolveConversationAccountId, state.activeConversationId]);
 
   const sendImage = useCallback(async (file: File) => {
     const conversationId = state.activeConversationId;
-    if (!accountId || !conversationId || !file) return;
+    if (!conversationId || !file) return;
+    const convAccountId = resolveConversationAccountId(conversationId);
+    if (!convAccountId) return;
     const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? `img-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     setState((previous) => ({ ...previous, sendPhase: 'submitting', sendError: undefined }));
     try {
-      const message = await withMessageSendTimeout(api.sendImage({ accountId, conversationId, file, idempotencyKey }));
+      const message = await withMessageSendTimeout(api.sendImage({ accountId: convAccountId, conversationId, file, idempotencyKey }));
       setState((previous) => ({ ...previous, messages: previous.activeConversationId === conversationId && !previous.messages.some((item) => item.messageId === message.messageId) ? [...previous.messages, message] : previous.messages, sendPhase: 'sent', sendError: undefined }));
     } catch (error) {
       setState((previous) => ({ ...previous, sendPhase: 'error', sendError: normalizeError(error).message }));
       throw error;
     }
-  }, [accountId, api, state.activeConversationId]);
+  }, [api, resolveConversationAccountId, state.activeConversationId]);
 
-  return { state, setActiveConversation, reload, loadMoreConversations, loadMoreMessages, retryRealtime, sendMessage, sendImage };
+  const setTradeRole = useCallback(async (tradeRole: 'seller' | 'buyer') => {
+    const conversationId = state.activeConversationId;
+    if (!conversationId || !api.setTradeRole) return;
+    const updated = await api.setTradeRole({ conversationId, tradeRole });
+    setState((previous) => ({ ...previous, conversations: mergeConversation(previous.conversations, updated) }));
+  }, [api, state.activeConversationId]);
+
+  return { state, setActiveConversation, reload, loadMoreConversations, loadMoreMessages, retryRealtime, sendMessage, sendImage, setTradeRole };
 }
 
 export { createMessagesApi };

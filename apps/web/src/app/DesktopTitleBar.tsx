@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { desktopBridge } from '../shared/desktop-bridge';
 
-/** Frameless-window title bar: drag strip + minimize / maximize / close-to-tray buttons. */
+/** Floating window controls (settings + minimize / maximize / close) for the frameless rounded window. */
 export function DesktopTitleBar() {
   const bridge = desktopBridge();
   const [maximized, setMaximized] = useState(false);
@@ -15,9 +15,19 @@ export function DesktopTitleBar() {
   }, [bridge]);
 
   if (!bridge) return null;
+  const openSettings = () => {
+    try {
+      window.history.pushState({}, '', '/settings');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    } catch { /* ignore */ }
+  };
   return <div className="desktop-titlebar" data-testid="desktop-titlebar">
     <div className="desktop-titlebar-drag" />
     <div className="desktop-titlebar-actions">
+      <button type="button" className="is-gear" aria-label="设置" title="设置" onClick={openSettings}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v2.4m0 13.6v2.4M4.5 7.2l2 1.2m11 7.2 2 1.2m0-9.6-2 1.2m-11 7.2-2 1.2" /></svg>
+      </button>
+      <span className="desktop-titlebar-divider" aria-hidden="true" />
       <button type="button" aria-label="最小化" title="最小化" onClick={() => bridge.minimizeWindow?.()}>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" /></svg>
       </button>

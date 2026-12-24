@@ -1310,6 +1310,27 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
     const result = await messages.listConversations(authContext.admin.id, query);
     return { statusCode: 200, body: success(ctx, result).body };
   }
+  const conversationRoleMatch = ctx.path.match(/^\/api\/v1\/conversations\/([^/]+)\/trade-role$/);
+  if (conversationRoleMatch && ctx.method === 'POST') {
+    const conversationId = decodeURIComponent(conversationRoleMatch[1]);
+    const tradeRole = ctx.body.tradeRole;
+    if (tradeRole !== 'seller' && tradeRole !== 'buyer') throw new ServiceError(422, 'VALIDATION_FAILED', 'tradeRole must be seller or buyer');
+    const local = await messages.getConversation(authContext.admin.id, conversationId);
+    return mutation(runtime, ctx, authContext, local.accountId, async () => {
+      const updated = await runtime.store.updateConversationTradeRole({
+        adminId: authContext.admin.id,
+        conversationId,
+        tradeRole,
+        tradeRoleSource: 'manual',
+        tradeRoleItemRef: local.itemRef,
+        itemSellerRef: local.itemSellerRef,
+        tradeRoleVerifiedAt: new Date().toISOString(),
+      });
+      if (!updated) throw new ServiceError(404, 'NOT_FOUND', 'conversation not found');
+      const view = await messages.getConversation(authContext.admin.id, conversationId);
+      return success(ctx, view);
+    });
+  }
   const conversationReadMatch = ctx.path.match(/^\/api\/v1\/conversations\/([^/]+)\/read$/);
   if (conversationReadMatch && ctx.method === 'POST') {
     const conversationId = decodeURIComponent(conversationReadMatch[1]);

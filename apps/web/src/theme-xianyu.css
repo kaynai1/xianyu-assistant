@@ -163,3 +163,117 @@ input.ui-input-control:focus, select.ui-select-control:focus, textarea.ui-input-
 ::-webkit-scrollbar-thumb { background: rgba(130, 140, 200, .3); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(120, 130, 200, .5); border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ── Floating rounded window (transparent Electron window + inset glass shell) ── */
+html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #root { background: transparent !important; }
+.has-desktop-frame body { background-image: none !important; }
+.has-desktop-frame .app-viewport { padding: 36px 12px 12px !important; height: 100vh; box-sizing: border-box; background: transparent !important; }
+@media (min-width: 901px) { html.has-desktop-frame .desktop-shell { height: 100% !important; min-height: 0 !important; } }
+.has-desktop-frame .desktop-shell {
+  background-color: #eef1fb !important;
+  background-image: radial-gradient(1100px 620px at 88% -12%, rgba(160, 135, 255, .28), transparent 62%), radial-gradient(900px 560px at -8% 8%, rgba(120, 165, 255, .24), transparent 60%), radial-gradient(800px 600px at 50% 115%, rgba(255, 205, 235, .2), transparent 60%), linear-gradient(135deg, #eef2fc 0%, #ecebfb 48%, #e8f0fc 100%) !important;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 14px 44px rgba(40, 50, 110, .28);
+}
+.has-desktop-frame .auth-gate {
+  margin: 36px 12px 12px !important;
+  height: calc(100vh - 48px) !important;
+  min-height: 0 !important;
+  border-radius: 22px;
+  background-color: #eef1fb !important;
+  background-image: radial-gradient(900px 520px at 85% -10%, rgba(160, 135, 255, .28), transparent 62%), radial-gradient(800px 520px at -8% 10%, rgba(120, 165, 255, .24), transparent 60%), linear-gradient(135deg, #eef2fc 0%, #ecebfb 48%, #e8f0fc 100%) !important;
+  box-shadow: 0 14px 44px rgba(40, 50, 110, .28);
+  overflow: auto;
+  padding: 28px 16px !important;
+  box-sizing: border-box;
+}
+
+/* Floating pill window controls */
+.desktop-titlebar { height: 38px !important; padding: 4px 20px 0 0 !important; align-items: flex-start !important; background: transparent !important; }
+.desktop-titlebar-actions { height: 32px; padding: 3px 6px !important; gap: 1px !important; align-items: center; border-radius: 999px; background: rgba(255, 255, 255, .88); box-shadow: 0 6px 18px rgba(80, 90, 160, .16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.desktop-titlebar-actions button { width: 28px !important; height: 26px !important; border-radius: 999px !important; color: #4d5278; }
+.desktop-titlebar-actions button:hover { background: rgba(96, 124, 250, .12) !important; color: #4f5fe8 !important; }
+.desktop-titlebar-actions button.is-close:hover { background: #e5484d !important; color: #fff !important; }
+.desktop-titlebar-actions svg { width: 13px !important; height: 13px !important; }
+.desktop-titlebar-divider { width: 1px; height: 14px; margin: 0 4px; background: rgba(120, 130, 180, .22); }
+
+/* ── Sidebar like PureTune: search, nav, bound accounts, user card ── */
+.sidebar { padding-top: 20px !important; }
+.sidebar .side-section { display: none !important; }
+.sidebar-search-box { display: flex; align-items: center; gap: 8px; height: 38px; margin: 2px 2px 14px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, .72); box-shadow: inset 0 0 0 1px rgba(150, 160, 220, .14); }
+.sidebar-search-box:focus-within { box-shadow: inset 0 0 0 1.5px rgba(96, 124, 250, .55); background: #fff; }
+.sidebar-search-icon { width: 15px; height: 15px; flex: 0 0 auto; fill: none; stroke: #8a8fb3; stroke-width: 1.7; stroke-linecap: round; }
+.sidebar-search-box input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: #2b2f58; font-size: 13px; }
+.sidebar-search-box input::placeholder { color: #9a9fbd; }
+.sidebar-search-clear { border: 0; background: transparent; color: #9a9fbd; font-size: 15px; line-height: 1; padding: 0 2px; cursor: pointer; }
+.sidebar-nav-empty { padding: 10px 12px; color: #9a9fbd; font-size: 12px; }
+.sidebar .side-nav { gap: 4px !important; }
+.sidebar .side-nav button { position: relative; min-height: 40px !important; border-radius: 11px !important; padding: 0 12px 0 14px !important; color: #565b84 !important; }
+.sidebar .side-nav button:hover { background: rgba(255, 255, 255, .5) !important; }
+.sidebar .side-nav button.active { background: rgba(255, 255, 255, .78) !important; color: #23264a !important; font-weight: 800; box-shadow: 0 4px 14px rgba(100, 110, 180, .08) !important; }
+.sidebar .side-nav button.active::before { content: ""; position: absolute; left: 3px; top: 9px; bottom: 9px; width: 3px; border-radius: 999px; background: #5b6cf0; }
+.sidebar .side-nav button.active .nav-icon { stroke: #4f5fe8; }
+.sidebar-accounts { margin-top: 18px; padding-top: 4px; min-height: 0; display: flex; flex-direction: column; }
+.sidebar-accounts-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 4px 8px 8px; border: 0; background: transparent; color: #8a8fb3; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sidebar-accounts-head:hover { color: #565b84; }
+.sidebar-accounts-head svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sidebar-account-list { display: grid; gap: 4px; max-height: 190px; overflow-y: auto; padding-right: 2px; }
+.sidebar-account-empty { padding: 8px 10px; color: #9a9fbd; font-size: 12px; }
+.sidebar-playlist-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; transition: background .15s; }
+.sidebar-playlist-item:hover { background: rgba(255, 255, 255, .55); }
+.sidebar-playlist-item.active { background: rgba(255, 255, 255, .78); box-shadow: 0 4px 12px rgba(100, 110, 180, .08); }
+.sidebar-playlist-avatar { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 9px; overflow: hidden; background: linear-gradient(135deg, #8ea2ff, #b89bff); color: #fff; font-size: 13px; font-weight: 800; }
+.sidebar-playlist-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.sidebar-playlist-copy { min-width: 0; display: grid; gap: 1px; }
+.sidebar-playlist-copy strong { color: #2b2f58; font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-playlist-copy small { color: #9a9fbd; font-size: 11px; }
+.sidebar-user-row { display: flex; align-items: center; gap: 6px; }
+.sidebar-user-row .desktop-account-anchor { flex: 1 1 auto; min-width: 0; }
+.sidebar-user-row .sidebar-user { width: 100%; }
+.sidebar-power-button { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .6); color: #7d82a3; cursor: pointer; box-shadow: 0 4px 12px rgba(100, 110, 180, .08); }
+.sidebar-power-button:hover { background: #fff; color: #e5484d; }
+.sidebar-power-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+
+/* ── Messages: borderless floating panels, account scope, role confirm ── */
+.messages-account-scope { margin-bottom: 8px; }
+.messages-account-select { width: 100%; }
+.messages-account-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(96, 124, 250, .12); color: #5563e8; font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 1.6; white-space: nowrap; }
+.messages-role-confirm { display: inline-flex; gap: 6px; margin-left: auto; }
+.messages-role-confirm .btn { height: 26px; border-radius: 999px !important; font-size: 11px; }
+.messages-layout.card.panel { background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; gap: 14px !important; backdrop-filter: none !important; }
+.messages-layout { gap: 14px !important; }
+.messages-layout .messages-sidebar, .messages-layout .messages-main { background: rgba(255, 255, 255, .72) !important; border: 0 !important; border-radius: 20px !important; box-shadow: 0 10px 30px rgba(92, 102, 170, .08) !important; overflow: hidden; }
+.messages-domain div, .messages-domain aside, .messages-domain header, .messages-domain main, .messages-domain section, .messages-domain form, .messages-domain nav { border-color: transparent !important; }
+.messages-domain .messages-sidebar-header, .messages-domain .messages-sidebar-tools { background: transparent !important; box-shadow: none !important; }
+.messages-domain .messages-composer-shell { background: rgba(255, 255, 255, .78) !important; border-radius: 16px !important; }
+.messages-domain .messages-conversation-list > button { border-bottom: 0 !important; border-radius: 14px !important; margin-bottom: 4px; }
+.messages-domain .messages-conversation-list > button.active { background: rgba(255, 255, 255, .85) !important; box-shadow: 0 6px 16px rgba(100, 110, 200, .1); }
+
+/* ── Refinements: pill inside window, sidebar bottom inset, chat fills pane ── */
+.has-desktop-frame .app-viewport { padding: 12px !important; }
+@media (min-width: 901px) { html.has-desktop-frame .desktop-shell { height: 100% !important; } }
+.desktop-titlebar { top: 0 !important; left: 252px !important; right: 0 !important; height: 54px !important; padding: 18px 26px 0 0 !important; align-items: flex-start !important; background: transparent !important; }
+.desktop-titlebar-actions { height: 32px; padding: 3px 6px !important; background: rgba(255, 255, 255, .74) !important; box-shadow: 0 4px 14px rgba(80, 90, 160, .12) !important; }
+.has-desktop-frame .desktop-body > main { padding: 52px 16px 16px 18px !important; }
+.has-desktop-frame .desktop-body > main:has(.messages-domain) { padding: 50px 12px 12px 14px !important; display: flex; flex-direction: column; overflow: hidden; }
+.has-desktop-frame .messages-domain { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; }
+.has-desktop-frame .messages-layout.card.panel { flex: 1 1 auto; height: auto !important; min-height: 0 !important; width: 100%; }
+.sidebar { padding: 22px 16px 16px !important; }
+.sidebar-bottom { margin-top: auto; padding: 0 2px 2px; gap: 8px !important; }
+.sidebar-update-button { width: 100%; box-sizing: border-box; margin: 0; }
+.sidebar-user-row { background: rgba(255, 255, 255, .7) !important; border-radius: 16px; padding: 4px 6px 4px 4px; box-shadow: 0 6px 18px rgba(100, 110, 180, .08); }
+.sidebar-user-row .sidebar-user { background: transparent !important; box-shadow: none !important; padding: 6px 8px !important; border-radius: 12px !important; }
+.sidebar-power-button { width: 30px !important; height: 30px !important; background: transparent !important; box-shadow: none !important; }
+.sidebar-power-button:hover { background: #fff !important; }
+.sidebar-accounts { margin-top: 14px; }
+
+/* Fix sidebar bottom grid overflow (long email) and chat flex direction */
+.sidebar-bottom { grid-template-columns: minmax(0, 1fr) !important; width: 100%; }
+.sidebar-bottom > * { min-width: 0; max-width: 100%; }
+.sidebar-user-row { width: 100%; box-sizing: border-box; min-width: 0; }
+.sidebar-user-row .sidebar-user { min-width: 0; overflow: hidden; }
+.sidebar-user-row .sidebar-user > div:not(.avatar) { min-width: 0; overflow: hidden; }
+.sidebar-user-row .sidebar-user strong, .sidebar-user-row .sidebar-user span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.has-desktop-frame .desktop-body > main:has(.messages-domain) { flex-direction: column; }
+.has-desktop-frame .desktop-body > main > div:has(.messages-domain) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }

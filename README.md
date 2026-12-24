@@ -71,11 +71,11 @@ npx electron-packager . FishAgent --platform=win32 --arch=x64 --out=../out --ove
   --extra-resource=../runtime --asar --prune=true
 ```
 
-产物 `out/FishAgent-win32-x64/FishAgent.exe` 即为「咸鱼助手」，数据目录为 exe 同级的 `data/`。
+产物 `out/FishAgent-win32-x64/咸鱼助手.exe` 即为「咸鱼助手」，数据目录为 exe 同级的 `data/`。
 
 ## 发布更新
 
-1. 修改 `desktop-shell/package.json` 的 `version`（例如 `1.1.1`）。
+1. 修改 `desktop-shell/package.json` 的 `version`（例如 `1.1.2`）。
 2. 重新构建并安装新版本到 `D:\FishAgent`（覆盖 `resources/` 与 `app.asar`）。
 3. 运行 `node scripts/release-package.mjs D:/FishAgent [更新说明.txt]`，会在 `updates/` 生成
    `xianyu-assistant-update-<version>.zip` 与 `update.json`（含版本、大小、sha256、说明）。

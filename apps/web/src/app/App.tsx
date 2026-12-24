@@ -21,7 +21,7 @@ import { createAutoReplyAgentSettingsApi, createCredentialApi, createOpenAISetti
 import { createAccountProxyApi } from '../features/settings/proxy-api';
 import { createModelProviderApi } from '../features/settings/model-provider-api';
 import { SettingsPage } from '../features/settings/components/SettingsPage';
-import { AccountContextProvider } from './account-context';
+import { AccountContextProvider, useAccountContext } from './account-context';
 import { AccountRiskFeedback } from './AccountRiskFeedback';
 import { ToastProvider } from '../shared/ui/ToastProvider';
 import { useEscapeDismiss } from '../shared/ui/useEscapeDismiss';
@@ -132,6 +132,10 @@ export function AuthenticatedShell({ admin, onLogout = async () => undefined, lo
   const adminEmail = admin?.email ?? '—';
   const adminInitial = Array.from(adminName)[0] ?? '管';
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const { accounts: sidebarAccounts, currentAccountId: sidebarCurrentAccountId, setCurrentAccountId: setSidebarCurrentAccountId } = useAccountContext();
+  const [sidebarQuery, setSidebarQuery] = useState('');
+  const [accountsCollapsed, setAccountsCollapsed] = useState(false);
+  const filteredNavItems = navItems.filter((item) => !sidebarQuery.trim() || item.label.toLowerCase().includes(sidebarQuery.trim().toLowerCase()));
 
   useEscapeDismiss(accountMenuOpen, () => setAccountMenuOpen(false));
   useEffect(() => {
@@ -178,11 +182,41 @@ export function AuthenticatedShell({ admin, onLogout = async () => undefined, lo
             <div className="brand-copy"><strong>咸鱼助手</strong><span>运营控制台</span></div>
             <div className="mobile-account-anchor"><button className="mobile-account-trigger" type="button" data-testid="account-menu-trigger" aria-label="打开账户菜单" aria-expanded={accountMenuOpen} aria-haspopup="menu" onClick={() => setAccountMenuOpen((open) => !open)}><span className="avatar">{adminInitial}</span><span className="mobile-account-name">{adminName}</span><ChevronIcon open={accountMenuOpen} /></button>{accountMenu}</div>
           </div>
-          <div className="side-section">运营台</div>
+          <div className="sidebar-search-box">
+            <svg className="sidebar-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></svg>
+            <input type="text" value={sidebarQuery} onChange={(event) => setSidebarQuery(event.target.value)} placeholder="搜索" aria-label="搜索功能" />
+            {sidebarQuery && <button type="button" className="sidebar-search-clear" aria-label="清除搜索" onClick={() => setSidebarQuery('')}>×</button>}
+          </div>
           <nav className="side-nav" aria-label="主导航">
-            {navItems.map((item) => <button key={item.key} type="button" className={page === item.key ? 'active' : ''} aria-current={page === item.key ? 'page' : undefined} onClick={() => navigate(item.key)}>{iconFor(item.icon)}<span>{item.label}</span></button>)}
+            {filteredNavItems.map((item) => <button key={item.key} type="button" className={page === item.key ? 'active' : ''} aria-current={page === item.key ? 'page' : undefined} onClick={() => navigate(item.key)}>{iconFor(item.icon)}<span>{item.label}</span></button>)}
+            {filteredNavItems.length === 0 && <div className="sidebar-nav-empty">没有匹配的功能</div>}
           </nav>
-          <div className="sidebar-bottom"><UpdateCenter /><div className="agent-card"><span className="online-dot" /> <strong>Agent Runtime</strong><small>独立服务 · 正常</small></div><div className="desktop-account-anchor"><button className="sidebar-user sidebar-account-trigger" type="button" data-testid="account-menu-trigger" aria-label="打开账户菜单" aria-expanded={accountMenuOpen} aria-haspopup="menu" onClick={() => setAccountMenuOpen((open) => !open)}><div className="avatar">{adminInitial}</div><div><strong>{adminName}</strong><span>{adminEmail}</span></div><ChevronIcon open={accountMenuOpen} /></button>{accountMenu}</div></div>
+          <div className="sidebar-accounts">
+            <button type="button" className="sidebar-accounts-head" onClick={() => setAccountsCollapsed((value) => !value)} aria-expanded={!accountsCollapsed}>
+              <span>绑定的闲鱼账号 ({sidebarAccounts.length})</span>
+              <ChevronIcon open={!accountsCollapsed} />
+            </button>
+            {!accountsCollapsed && <div className="sidebar-account-list">
+              {sidebarAccounts.length === 0 && <span className="sidebar-account-empty">还没有绑定账号</span>}
+              {sidebarAccounts.map((account) => {
+                const active = account.id === sidebarCurrentAccountId;
+                const statusText = account.status === 'connected' ? '在线' : account.status === 'disabled' ? '已停用' : account.status === 'verification_required' ? '需要验证' : account.status === 'expired' ? '登录过期' : account.status === 'degraded' ? '部分异常' : '离线';
+                const name = account.displayName || account.sellerRef || account.id;
+                return <button key={account.id} type="button" className={`sidebar-playlist-item${active ? ' active' : ''}`} title={name} onClick={() => { if (!active && account.status !== 'disabled') void setSidebarCurrentAccountId(account.id); }}>
+                  <span className="sidebar-playlist-avatar">{account.avatarUrl ? <img src={account.avatarUrl} alt="" /> : name.slice(0, 1)}</span>
+                  <span className="sidebar-playlist-copy"><strong>{name}</strong><small>{statusText}</small></span>
+                </button>;
+              })}
+            </div>}
+          </div>
+          <div className="sidebar-bottom">
+            <UpdateCenter />
+            <div className="agent-card"><span className="online-dot" /> <strong>Agent Runtime</strong><small>独立服务 · 正常</small></div>
+            <div className="sidebar-user-row">
+              <div className="desktop-account-anchor"><button className="sidebar-user sidebar-account-trigger" type="button" data-testid="account-menu-trigger" aria-label="打开账户菜单" aria-expanded={accountMenuOpen} aria-haspopup="menu" onClick={() => setAccountMenuOpen((open) => !open)}><div className="avatar">{adminInitial}</div><div><strong>{adminName}</strong><span>{adminEmail}</span></div><ChevronIcon open={accountMenuOpen} /></button>{accountMenu}</div>
+              <button type="button" className="sidebar-power-button" aria-label="退出登录" title="退出登录" disabled={logoutBusy} onClick={() => void handleLogout()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" /></svg></button>
+            </div>
+          </div>
         </aside>
         <div className="desktop-body">
           <AccountRiskFeedback onViewAccounts={() => navigate('accounts')} />

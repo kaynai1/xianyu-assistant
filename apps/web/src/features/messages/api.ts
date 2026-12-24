@@ -3,18 +3,20 @@ import type { ConversationVM, MessageVM, RealtimeEvent } from './types';
 interface Envelope<T> { data?: T; }
 
 export interface MessagesApi {
-  listConversations(input: { accountId: string; cursor?: string; limit?: number; refreshExternal?: boolean }): Promise<{ items: ConversationVM[]; nextCursor?: string; hasMore: boolean }>;
-  listMessages(input: { accountId: string; conversationId: string; cursor?: number; beforeCursor?: string; limit?: number; refreshExternal?: boolean }): Promise<{ items: MessageVM[]; nextCursor?: number; hasMore: boolean; latestCursor: number; hasMoreHistory: boolean; historyCursor?: string }>;
-  markConversationRead?(input: { accountId: string; conversationId: string }): Promise<ConversationVM>;
-  sendMessage(input: { accountId: string; conversationId: string; text: string; idempotencyKey: string }): Promise<MessageVM>;
-  sendImage(input: { accountId: string; conversationId: string; file: File; idempotencyKey: string }): Promise<MessageVM>;
-  openRealtime(input: { accountId: string; conversationId: string; cursor: number; onEvent: (event: RealtimeEvent) => void; onOpen?: () => void; onClose?: () => void; onError?: () => void }): { close: () => void };
+  listConversations(input: { accountId?: string; cursor?: string; limit?: number; refreshExternal?: boolean }): Promise<{ items: ConversationVM[]; nextCursor?: string; hasMore: boolean }>;
+  listMessages(input: { accountId?: string; conversationId: string; cursor?: number; beforeCursor?: string; limit?: number; refreshExternal?: boolean }): Promise<{ items: MessageVM[]; nextCursor?: number; hasMore: boolean; latestCursor: number; hasMoreHistory: boolean; historyCursor?: string }>;
+  markConversationRead?(input: { accountId?: string; conversationId: string }): Promise<ConversationVM>;
+  sendMessage(input: { accountId?: string; conversationId: string; text: string; idempotencyKey: string }): Promise<MessageVM>;
+  sendImage(input: { accountId?: string; conversationId: string; file: File; idempotencyKey: string }): Promise<MessageVM>;
+  setTradeRole?(input: { conversationId: string; tradeRole: 'seller' | 'buyer' }): Promise<ConversationVM>;
+  openRealtime(input: { accountId?: string; conversationId: string; cursor: number; onEvent: (event: RealtimeEvent) => void; onOpen?: () => void; onClose?: () => void; onError?: () => void }): { close: () => void };
 }
 
 export function createMessagesApi(input: { get: <T>(path: string) => Promise<T>; post?: <T>(path: string, body?: unknown, init?: RequestInit) => Promise<T>; baseUrl?: string }): MessagesApi {
   return {
     async listConversations(query) {
-      const params = new URLSearchParams({ accountId: query.accountId, limit: String(query.limit ?? 50) });
+      const params = new URLSearchParams({ limit: String(query.limit ?? 50) });
+      if (query.accountId) params.set('accountId', query.accountId);
       if (query.cursor !== undefined) params.set('cursor', String(query.cursor));
       if (query.refreshExternal !== undefined) params.set('refreshExternal', String(query.refreshExternal));
       const payload = await input.get<Envelope<{ items: ConversationVM[]; nextCursor?: string; hasMore: boolean }>>(`/api/v1/conversations?${params.toString()}`);
@@ -32,6 +34,12 @@ export function createMessagesApi(input: { get: <T>(path: string) => Promise<T>;
       if (!input.post) throw new Error('messages read api unavailable');
       const payload = await input.post<Envelope<ConversationVM>>(`/api/v1/conversations/${encodeURIComponent(query.conversationId)}/read`, {});
       if (!payload.data) throw new Error('conversation read returned no data');
+      return payload.data;
+    },
+    async setTradeRole(query) {
+      if (!input.post) throw new Error('messages role api unavailable');
+      const payload = await input.post<Envelope<ConversationVM>>(`/api/v1/conversations/${encodeURIComponent(query.conversationId)}/trade-role`, { tradeRole: query.tradeRole }, { headers: { 'Idempotency-Key': `trade-role-${query.conversationId}-${query.tradeRole}-${Date.now()}` } });
+      if (!payload.data) throw new Error('conversation role returned no data');
       return payload.data;
     },
     async sendMessage(query) {

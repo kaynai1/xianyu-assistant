@@ -42,8 +42,9 @@ function normalizeAvatarUrl(value?: string): string | undefined {
   return normalized.startsWith('//') ? `https:${normalized}` : normalized;
 }
 
-export function ConversationList({ conversations, activeConversationId, onSelect, hasMore, loadingMore, onLoadMore }: {
+export function ConversationList({ conversations, activeConversationId, onSelect, hasMore, loadingMore, onLoadMore, accountNames }: {
   conversations: ConversationVM[];
+  accountNames?: Record<string, string>;
   activeConversationId?: string;
   onSelect: (conversationId: string) => void;
   hasMore?: boolean;
@@ -61,6 +62,7 @@ export function ConversationList({ conversations, activeConversationId, onSelect
               const badge = conversationPeerRoleBadge(conversation.tradeRole);
               return badge ? <span className={`messages-role-badge ${badge.className}`}>{badge.label}</span> : null;
             })()}
+            {accountNames?.[conversation.accountId] ? <span className="messages-account-tag">{accountNames[conversation.accountId]}</span> : null}
           </span>
           <small>{conversation.lastMessagePreview || '暂无消息'}</small>
           <em>{conversation.itemTitle || '未关联商品'}</em>

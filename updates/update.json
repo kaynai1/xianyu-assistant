@@ -1,11 +1,11 @@
 {
-  "version": "1.1.0",
-  "publishedAt": "2026-12-23T19:51:24.763Z",
-  "notes": "咸鱼助手 v1.1.0 首个公开版本：Windows 桌面免 Docker 运行；无边框浅色界面与新 logo；首页日期问候；系统托盘与关闭隐藏到托盘；跨账号新消息 Windows 通知与叮咚提示音；多账号商品总览；跨账号发布/编辑/下架/删除/重发更新；应用内检测更新（国内 CDN 优先、多线路回退）。",
+  "version": "1.1.1",
+  "publishedAt": "2026-12-24T09:18:04.763Z",
+  "notes": "咸鱼助手 v1.1.1 更新：\n• 窗口改为透明圆角浮窗，右上角胶囊控制条（设置 / 最小化 / 最大化 / 关闭）\n• 侧栏改版：功能搜索、绑定闲鱼账号列表与一键切换、底部用户卡\n• 在线聊天支持多账号「全部账号」聚合，去掉分割线改为悬浮面板\n• 角色待确认的会话支持手动「标记为卖家会话 / 买家会话」\n• 新消息 Windows 通知显示「咸鱼助手」与新 logo，新增叮咚提示音\n• Workspace 状态文案优化；应用内检测更新支持国内多线路下载",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.0.zip",
-    "size": 1066747,
-    "sha256": "cbf0efe0b57915fc37b4ac4e75c54324c8ba04fb6242da3f272c351dbd8488a7",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.0/xianyu-assistant-update-1.1.0.zip"
+    "fileName": "xianyu-assistant-update-1.1.1.zip",
+    "size": 2415867,
+    "sha256": "2276d5ac9ec917c14d72213d632f5fd48aa48e175593501e31491ade3a36d758",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.1/xianyu-assistant-update-1.1.1.zip"
   }
 }

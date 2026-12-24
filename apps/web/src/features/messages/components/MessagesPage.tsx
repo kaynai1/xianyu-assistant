@@ -14,6 +14,7 @@ import type { ConversationTradeRole } from '../types';
 import { MessageTimeline } from './MessageTimeline';
 import { ConversationListSkeleton, TimelineSkeleton } from './MessagesSkeletons';
 import { SearchField } from '../../../shared/ui/SearchField';
+import { SelectField } from '../../../shared/ui/SelectField';
 import './messages.css';
 
 export function readConversationIdFromLocation(): string | undefined {
@@ -23,7 +24,10 @@ export function readConversationIdFromLocation(): string | undefined {
 export function MessagesPage({ api: providedApi, active = true }: { api?: MessagesApi; active?: boolean }) {
   const { accounts, currentAccountId, currentAccount, accountsLoading, accountsError } = useAccountContext();
   const api = useMemo(() => providedApi ?? createMessagesApi({ get: async () => { throw new Error('messages api unavailable'); } }), [providedApi]);
-  const controller = useMessagesController({ api, accountId: currentAccountId, enabled: active });
+  const [listAccountId, setListAccountId] = useState<string | undefined>(undefined);
+  const accountNames = useMemo(() => Object.fromEntries(accounts.map((account) => [account.id, account.displayName || account.sellerRef || account.id])), [accounts]);
+  const showAccountTags = listAccountId === undefined && accounts.length > 1;
+  const controller = useMessagesController({ api, accountId: listAccountId, enabled: active });
   const [requestedConversationId, setRequestedConversationId] = useState<string | undefined>(readConversationIdFromLocation);
   const consumedConversationIdRef = useRef<string | undefined>(undefined);
   const [draft, setDraft] = useState('');
@@ -179,6 +183,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   };
 
   if (accountsLoading || accountsError || !currentAccountId || !currentAccount) return <AccountContextState />;
+  const activeAccount = accounts.find((account) => account.id === activeConversation?.accountId) ?? currentAccount;
 
   return <section className="page-stack messages-domain" data-messages-domain>
     <div className="messages-layout card panel">
@@ -186,6 +191,9 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
       <aside className="messages-sidebar">
         <div className="messages-sidebar-header"><div><strong>会话</strong>{conversationsLoading ? <small className="messages-header-loading" role="status" aria-label="正在加载会话"><span className="messages-header-loading-line" aria-hidden="true" /></small> : <small>{controller.state.conversations.length} 个已加载{controller.state.hasMore ? '，还有更多' : ''}</small>}</div><button className="icon-button messages-refresh-button" type="button" onClick={() => void controller.reload()} aria-label="刷新会话" title="刷新会话"><svg className="messages-refresh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-3L4 10" /><path d="M4 5v5h5" /><path d="M4 13a8 8 0 0 0 14.7 3L20 14" /><path d="M20 19v-5h-5" /></svg></button></div>
         <div className="messages-sidebar-tools">
+          <div className="messages-account-scope">
+            <SelectField aria-label="显示账号" className="messages-account-select" value={listAccountId ?? '__all__'} onChange={(event) => setListAccountId(event.target.value === '__all__' ? undefined : event.target.value)} options={[{ value: '__all__', label: accounts.length > 1 ? `全部账号（${accounts.length}）` : '全部账号' }, ...accounts.map((account) => ({ value: account.id, label: account.displayName || account.sellerRef || account.id }))]} />
+          </div>
           <SearchField className="messages-search" aria-label="搜索会话" placeholder="搜索用户、商品或消息" value={search} onChange={(event) => setSearch(event.target.value)} onClear={() => setSearch('')} clearable />
           <div className="messages-filter-tabs" aria-label="会话筛选"><button type="button" aria-pressed={!unreadOnly} className={!unreadOnly ? 'active' : ''} onClick={() => setUnreadOnly(false)}>全部会话</button><button type="button" aria-pressed={unreadOnly} className={unreadOnly ? 'active' : ''} onClick={() => setUnreadOnly(true)}>未读{controller.state.conversations.filter((item) => item.unreadCount > 0).length ? ` (${controller.state.conversations.filter((item) => item.unreadCount > 0).length})` : ''}</button></div>
           <div className="messages-role-filter-tabs" aria-label="身份筛选">
@@ -196,11 +204,11 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
           </div>
         </div>
         {controller.state.listPhase === 'loading' && <ConversationListSkeleton />}
-        {controller.state.listPhase === 'empty' && <ConversationListState>当前账号暂无会话。</ConversationListState>}
+        {controller.state.listPhase === 'empty' && <ConversationListState>{listAccountId ? '当前账号暂无会话。' : '暂无会话。'}</ConversationListState>}
         {controller.state.listPhase === 'forbidden' && <ConversationListState error role="alert">无权读取该账号会话。</ConversationListState>}
         {controller.state.listPhase === 'error' && <ConversationListState error role="alert">{controller.state.error?.message}<button className="btn ghost" type="button" onClick={() => void controller.reload()}>重试</button></ConversationListState>}
         {controller.state.listPhase === 'success' && visibleConversations.length === 0 && <ConversationListState><strong>没有匹配的会话</strong><span>试试用户昵称、商品标题或最后一条消息。</span></ConversationListState>}
-        {controller.state.listPhase === 'success' && visibleConversations.length > 0 && <ConversationList conversations={visibleConversations} activeConversationId={controller.state.activeConversationId} onSelect={controller.setActiveConversation} hasMore={Boolean(search.trim() === '' && !unreadOnly && roleFilter === 'all' && controller.state.hasMore)} loadingMore={controller.state.loadingMore} onLoadMore={() => void controller.loadMoreConversations()} />}
+        {controller.state.listPhase === 'success' && visibleConversations.length > 0 && <ConversationList conversations={visibleConversations} accountNames={showAccountTags ? accountNames : undefined} activeConversationId={controller.state.activeConversationId} onSelect={controller.setActiveConversation} hasMore={Boolean(search.trim() === '' && !unreadOnly && roleFilter === 'all' && controller.state.hasMore)} loadingMore={controller.state.loadingMore} onLoadMore={() => void controller.loadMoreConversations()} />}
       </aside>
       <main className="messages-main">
         <header className="messages-main-header">
@@ -213,6 +221,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
                   const badge = conversationPeerRoleBadge(activeConversation?.tradeRole);
                   return badge ? <span className={`messages-role-badge ${badge.className}`}>对方：{badge.label}</span> : null;
                 })()}
+                {showAccountTags && activeConversation ? <span className="messages-account-tag">{accountNames[activeConversation.accountId]}</span> : null}
               </span>
               <small>{activeConversation ? `用户 ID：${activeConversation.buyerRef}${activeConversation.tradeRole === 'buyer' ? ' · 当前账号为买家（不自动回复）' : activeConversation.tradeRole === 'unknown' ? ' · 买卖角色待确认（暂不自动回复）' : ''}` : '从左侧选择一个会话'}</small>
             </div>
@@ -228,7 +237,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
             onLoadMore={() => void controller.loadMoreMessages()}
             onOpenImage={setChatImagePreviewUrl}
             inboundParticipant={{ displayName: activeConversation?.buyerDisplayName || activeConversation?.buyerRef || (activeConversation?.tradeRole === 'buyer' ? '卖家' : activeConversation?.tradeRole === 'unknown' ? '对方' : '买家'), avatarUrl: activeConversation?.buyerAvatarUrl }}
-            outboundParticipant={{ displayName: currentAccount.displayName || currentAccount.sellerRef || '我', avatarUrl: currentAccount.avatarUrl }}
+            outboundParticipant={{ displayName: activeAccount.displayName || activeAccount.sellerRef || '我', avatarUrl: activeAccount.avatarUrl }}
           />
           <Form className="messages-composer" onSubmit={(event) => { event.preventDefault(); void handleComposerSubmit(); }}>
             <div className="messages-composer-inner">
@@ -252,6 +261,10 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
                           ? '角色待确认 · 已暂停卖家自动回复'
                           : 'AI 建议回复已开启'}
                     </span>
+                    {activeConversation?.tradeRole === 'unknown' && <span className="messages-role-confirm">
+                      <button className="btn ghost btn-small" type="button" data-testid="mark-seller-conversation" onClick={() => void controller.setTradeRole('seller')}>标记为卖家会话</button>
+                      <button className="btn ghost btn-small" type="button" data-testid="mark-buyer-conversation" onClick={() => void controller.setTradeRole('buyer')}>标记为买家会话</button>
+                    </span>}
                     <input ref={imageInputRef} className="messages-file-input" type="file" accept="image/*" multiple onChange={(event) => { addImageFiles(Array.from(event.target.files ?? [])); event.currentTarget.value = ''; }} />
                     {emojiOpen && <div className="messages-emoji-picker" role="dialog" aria-label="闲鱼表情选择器">{xianyuEmojis.map(([name, url], index) => <button key={`${name}-${index}`} type="button" aria-label={`插入${name}`} title={name} onClick={() => insertEmoji(name)}><img src={emojiURL(url)} alt={name} /></button>)}</div>}
                   </div>

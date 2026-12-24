@@ -86,6 +86,13 @@ export function isStoredTradeRoleFresh(
     const normalizedBound = normalizeTradeIdentity(conversation.tradeRoleItemRef);
     return !normalizedBound || !normalizedEffective || normalizedBound === normalizedEffective;
   }
+  // A role explicitly confirmed by the operator in the chat console stays valid
+  // for the same item (or item-less conversations) unless the item changes later.
+  if (conversation.tradeRoleSource === 'manual') {
+    const normalizedEffective = normalizeTradeIdentity(effectiveItemRef ?? conversation.itemRef);
+    const normalizedBound = normalizeTradeIdentity(conversation.tradeRoleItemRef);
+    return !normalizedEffective || !normalizedBound || normalizedBound === normalizedEffective;
+  }
   const normalizedEffective = normalizeTradeIdentity(effectiveItemRef ?? conversation.itemRef);
   const normalizedBound = normalizeTradeIdentity(conversation.tradeRoleItemRef);
   if (normalizedEffective) {
@@ -349,6 +356,7 @@ export class ConversationTradeRoleResolver {
       sold_order: 3,
       im_payload: 4,
       local_seed: 5,
+      manual: 5,
       conflict: 6,
       unresolved: 7,
     };
