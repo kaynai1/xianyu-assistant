@@ -403,3 +403,16 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .scheduled-publish-toast.success strong { color: #2e7d5b; }
 .scheduled-publish-toast.error strong { color: #c0392b; }
 .scheduled-publish-toast button { border: 0; background: transparent; color: #8a8fb3; cursor: pointer; font-size: 15px; line-height: 1; }
+
+/* Publish drawer: solid surface below the floating titlebar, and a two-row footer that never squeezes buttons */
+.product-publish-backdrop { top: 58px !important; }
+.product-publish-drawer { background: #fff !important; border-top-left-radius: 22px; border-bottom-right-radius: 22px; height: 100% !important; box-shadow: -14px 0 44px rgba(60, 70, 140, .18) !important; }
+.product-publish-drawer .product-publish-header { background: #fff !important; border-bottom: 0 !important; padding-top: 18px !important; }
+.product-publish-drawer .product-publish-body { background: #fff !important; }
+.product-publish-footer { flex-wrap: wrap !important; row-gap: 8px !important; padding-top: 10px !important; border-top: 0 !important; box-shadow: 0 -8px 24px rgba(90, 100, 170, .08); }
+.product-publish-footer-hint { flex: 1 1 100%; order: 1; }
+.product-publish-footer-actions { width: 100%; order: 2; flex-wrap: wrap; justify-content: flex-end; }
+.product-publish-footer-actions .btn { flex: 0 0 auto !important; white-space: nowrap; word-break: keep-all; }
+.product-publish-schedule { margin-right: auto; align-items: flex-end; flex-wrap: wrap; max-width: 100%; }
+.product-publish-schedule .ui-field { min-width: 168px; }
+.product-publish-schedule .product-schedule-msg { flex: 1 1 100%; }
