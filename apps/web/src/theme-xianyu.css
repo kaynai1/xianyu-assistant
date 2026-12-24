@@ -348,3 +348,9 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .messages-quick-add .btn { flex: 0 0 auto; height: 34px; border-radius: 10px !important; }
 .product-groups-name-field { flex: 1 1 auto; min-width: 0; margin: 0 !important; padding: 0 !important; }
 .product-groups-name-field .ui-input-control { height: 34px !important; min-height: 34px !important; border-radius: 11px !important; font-size: 13px !important; }
+
+/* Settings page: natural page flow so the desktop-preferences panel sits below the settings grid instead of overlapping it */
+.has-desktop-frame .desktop-body > main.settings-main { overflow-y: auto !important; }
+.has-desktop-frame .settings-page { height: auto !important; min-height: 0 !important; display: block !important; }
+.has-desktop-frame .settings-grid { flex: none !important; align-items: start !important; }
+.has-desktop-frame .desktop-prefs { position: relative; z-index: 1; margin-top: 18px; background: rgba(255, 255, 255, .9) !important; }
