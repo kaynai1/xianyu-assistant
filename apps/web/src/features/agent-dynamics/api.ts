@@ -383,9 +383,19 @@ function mapEvents(events: RawAutoReplyRunEvent[], runs: Map<string, AgentDynami
   });
 }
 
+function failureReasonLabel(code?: string): string {
+  if (!code) return '';
+  if (code === 'MODEL_HTTP_ERROR') return '模型服务返回错误（HTTP，检查模型配置或服务商状态）';
+  if (code === 'MODEL_PROVIDER_UNAVAILABLE') return '模型服务暂不可用（检查模型配置或服务商）';
+  if (code === 'MODEL_TIMEOUT') return '模型响应超时';
+  if (code === 'MODEL_NETWORK_ERROR') return '无法连接模型服务';
+  if (code === 'MODEL_INVALID_RESPONSE') return '模型返回内容无法解析';
+  return code;
+}
+
 function mapRunToSummaryEvent(row: AgentDynamicsRunRowVM): AgentDynamicsEventVM {
   const tone = row.decision.tone;
-  return { id: `${row.runId}:summary`, runId: row.runId, time: row.timeLabel, title: row.decision.key === 'failed' ? `${row.buyer.name} 的回复生成失败` : row.decision.key === 'handoff' ? `${row.buyer.name} 已转人工处理` : row.decision.key === 'processing' ? `${row.buyer.name} 正在处理${row.intent}` : `${row.buyer.name} 的消息已完成自动回复`, meta: `${row.intent} · ${row.senderOutcome.label}`, label: row.decision.key === 'failed' ? '失败' : row.decision.key === 'handoff' ? '转人工' : row.decision.key === 'processing' ? '处理中' : '完成', tone };
+  return { id: `${row.runId}:summary`, runId: row.runId, time: row.timeLabel, title: row.decision.key === 'failed' ? `${row.buyer.name} 的回复生成失败` : row.decision.key === 'handoff' ? `${row.buyer.name} 已转人工处理` : row.decision.key === 'processing' ? `${row.buyer.name} 正在处理${row.intent}` : `${row.buyer.name} 的消息已完成自动回复`, meta: `${row.intent} · ${row.decision.key === 'failed' && row.failureCode ? failureReasonLabel(row.failureCode) + ' · ' : ''}${row.senderOutcome.label}`, label: row.decision.key === 'failed' ? '失败' : row.decision.key === 'handoff' ? '转人工' : row.decision.key === 'processing' ? '处理中' : '完成', tone };
 }
 
 function healthTone(status: string): AgentDynamicsSummaryVM['health'][number]['tone'] {

@@ -1,11 +1,11 @@
 {
-  "version": "1.1.13",
-  "publishedAt": "2026-12-24T12:00:39.961Z",
-  "notes": "咸鱼助手 v1.1.13 更新：\n• 移除软件外框与侧栏的阴影：整个圆角窗口四周不再出现一圈暗影，界面更干净贴合桌面",
+  "version": "1.1.14",
+  "publishedAt": "2026-12-24T13:38:52.753Z",
+  "notes": "咸鱼助手 v1.1.14 更新：\n• Agent 动态的失败记录现在直接显示失败原因（例如「模型服务返回错误（HTTP，检查模型配置或服务商状态）」「模型服务暂不可用」「模型响应超时」），不再只显示泛泛的「回复生成失败」",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.13.zip",
-    "size": 1161087,
-    "sha256": "b527f546aed1e906e8a31bd41adcb0aca46a0be7f7b1bb913ec86a4f31bbe852",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.13/xianyu-assistant-update-1.1.13.zip"
+    "fileName": "xianyu-assistant-update-1.1.14.zip",
+    "size": 1161269,
+    "sha256": "0e80e53540ffda54742638079dda60b5ab07714fb8010994bd97fb60e7e46e96",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.14/xianyu-assistant-update-1.1.14.zip"
   }
 }
