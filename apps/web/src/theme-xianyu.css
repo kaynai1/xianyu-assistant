@@ -379,3 +379,17 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .verify-guide-steps { margin: 14px 0 16px; padding: 0 0 0 20px; display: grid; gap: 10px; color: #4d5278; font-size: 12.5px; line-height: 1.65; }
 .verify-guide-steps li strong { display: block; color: #2b2f58; font-size: 13px; }
 .verify-guide-steps li span { display: block; color: #6b7094; }
+
+/* Bulk broadcast dialog */
+.broadcast-modal { width: min(560px, 100%); max-height: 88vh; overflow: auto; padding: 20px 22px; border-radius: 20px; background: #fff; display: grid; gap: 12px; }
+.broadcast-modal h3 { margin: 2px 0 0; font-size: 17px; color: #23264a; }
+.broadcast-hint { margin: 0; color: #7d82a3; font-size: 12px; line-height: 1.6; }
+.broadcast-list { display: grid; gap: 4px; max-height: 220px; overflow: auto; padding: 6px; border-radius: 14px; background: #f7f8fe; }
+.broadcast-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+.broadcast-item:hover { background: #fff; }
+.broadcast-item input { margin-top: 3px; accent-color: #5b6cf0; }
+.broadcast-item span { display: grid; gap: 1px; min-width: 0; }
+.broadcast-item strong { color: #2b2f58; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.broadcast-item small { color: #8a8fb3; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.broadcast-msg { margin: 0; color: #5b6cf0; font-size: 12px; line-height: 1.5; word-break: break-word; }
+.broadcast-count { margin-right: auto; color: #7d82a3; font-size: 12px; align-self: center; }

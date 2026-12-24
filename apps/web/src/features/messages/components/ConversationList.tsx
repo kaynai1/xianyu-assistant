@@ -23,6 +23,11 @@ export function conversationDisplayName(conversation: Pick<ConversationVM, 'buye
 }
 
 export function conversationInitial(conversation: Pick<ConversationVM, 'buyerDisplayName' | 'buyerRef' | 'tradeRole'>): string {
+  const rawName = conversation.buyerDisplayName?.trim() || '';
+  const placeholder = !rawName || /^(买家|卖家|对方|系统|用户)(已|申请|发起|确认|取消|修改|提醒|拍下|等待|待)|拍下|待付款|已付款|等待你发货|发起退款|申请退款|确认收货/.test(rawName);
+  if (rawName && !placeholder) return rawName.slice(0, 1).toUpperCase();
+  const ref = conversation.buyerRef?.trim() || '';
+  if (ref) return ref.slice(0, 1).toUpperCase();
   return conversationDisplayName(conversation).slice(0, 1).toUpperCase();
 }
 

@@ -1373,6 +1373,31 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
       : undefined;
     return { statusCode: 200, body: success(ctx, { ...result, hasMoreHistory, historyCursor }).body };
   }
+  if (ctx.path === '/api/v1/messages/broadcast' && ctx.method === 'POST') {
+    return mutation(runtime, ctx, authContext, undefined, async () => {
+      const text = typeof ctx.body.text === 'string' ? ctx.body.text.trim() : '';
+      if (!text) throw new ServiceError(422, 'VALIDATION_FAILED', '请输入要群发的消息内容');
+      if (text.length > 500) throw new ServiceError(422, 'VALIDATION_FAILED', '群发内容不能超过 500 字');
+      const ids = Array.isArray(ctx.body.conversationIds) ? [...new Set(ctx.body.conversationIds.map((value: unknown) => String(value ?? '').trim()).filter(Boolean))] : [];
+      if (ids.length === 0) throw new ServiceError(422, 'VALIDATION_FAILED', '请先选择要发送的会话');
+      if (ids.length > 20) throw new ServiceError(422, 'VALIDATION_FAILED', '一次最多群发 20 个会话，请分批发送');
+      const results: Array<{ conversationId: string; ok: boolean; message?: string }> = [];
+      for (let index = 0; index < ids.length; index += 1) {
+        const conversationId = ids[index]!;
+        try {
+          const local = await messages.getConversation(authContext.admin.id, conversationId);
+          if (!local) { results.push({ conversationId, ok: false, message: '会话不存在或无权访问' }); continue; }
+          await xianyuIm.sendText(authContext.admin.id, local.accountId, conversationId, text, `${ctx.requestId}-b${index}`, ctx.traceId);
+          results.push({ conversationId, ok: true });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : '发送失败';
+          results.push({ conversationId, ok: false, message: message.slice(0, 120) });
+        }
+        if (index < ids.length - 1) await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+      return { statusCode: 200, body: success(ctx, { results, sent: results.filter((item) => item.ok).length, failed: results.filter((item) => !item.ok).length }).body };
+    });
+  }
   const conversationSendMatch = ctx.path.match(/^\/api\/v1\/conversations\/([^/]+)\/messages$/);
   if (conversationSendMatch && ctx.method === 'POST') {
     const conversationId = decodeURIComponent(conversationSendMatch[1]);

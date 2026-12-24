@@ -28,7 +28,8 @@ describe('conversation identity fallbacks', () => {
   });
 
   it('falls back to the buyer reference when nickname is missing', () => {
-    expect(conversationDisplayName({ buyerDisplayName: '  ', buyerRef: 'buyer-42' })).toBe('buyer-42');
+    expect(conversationDisplayName({ buyerDisplayName: '  ', buyerRef: 'buyer-42' })).toBe('买家 buyer-42');
+    expect(conversationDisplayName({ buyerDisplayName: '买家已拍下，待付款', buyerRef: '3857761250' })).toBe('买家 3857761250');
     expect(conversationInitial({ buyerDisplayName: undefined, buyerRef: 'buyer-42' })).toBe('B');
   });
 

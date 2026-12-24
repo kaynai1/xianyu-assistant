@@ -16,6 +16,7 @@ import { ConversationListSkeleton, TimelineSkeleton } from './MessagesSkeletons'
 import { SearchField } from '../../../shared/ui/SearchField';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { InputField } from '../../../shared/ui/InputField';
+import { Button } from '../../../shared/ui/Button';
 import { TextAreaField } from '../../../shared/ui/TextAreaField';
 import { readAllConversationMeta, subscribeConversationMeta, updateConversationMeta, type ConversationMeta } from '../conversation-meta';
 import './messages.css';
@@ -41,6 +42,12 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   const [quickOpen, setQuickOpen] = useState(false);
   const [metaMap, setMetaMap] = useState<Record<string, ConversationMeta>>(() => readAllConversationMeta());
   const [noteOpen, setNoteOpen] = useState(false);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [broadcastIds, setBroadcastIds] = useState<string[]>([]);
+  const [broadcastText, setBroadcastText] = useState('');
+  const [broadcastBusy, setBroadcastBusy] = useState(false);
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  async function submitBroadcast() { if (!api.broadcastMessages || broadcastBusy) return; const text = broadcastText.trim(); if (!text) { setBroadcastMessage('请输入要发送的内容'); return; } if (broadcastIds.length === 0) { setBroadcastMessage('请先勾选要发送的会话'); return; } if (!window.confirm(`将向选中的 ${broadcastIds.length} 个会话各发送一条消息，会话之间间隔约 1.5 秒。确认发送？`)) return; setBroadcastBusy(true); setBroadcastMessage('正在逐个发送，请勿关闭…'); try { const result = await api.broadcastMessages({ conversationIds: broadcastIds, text, idempotencyKey: 'broadcast-' + Date.now() }); const failed = result.results.filter((item) => !item.ok); setBroadcastMessage(`发送完成：成功 ${result.sent} 个，失败 ${result.failed} 个` + (failed.length ? '（' + failed.slice(0, 3).map((item) => item.message || '发送失败').join('；') + '）' : '')); } catch (error) { setBroadcastMessage('群发失败：' + (error instanceof Error ? error.message : '未知错误')); } finally { setBroadcastBusy(false); } }
   const [tagInput, setTagInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
   useEffect(() => subscribeConversationMeta(() => setMetaMap(readAllConversationMeta())), []);
@@ -208,6 +215,14 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   return <section className="page-stack messages-domain" data-messages-domain>
     <div className="messages-layout card panel">
       <h1 className="messages-visually-hidden">在线聊天</h1>
+      {broadcastOpen && <div className="modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !broadcastBusy) setBroadcastOpen(false); }}><div className="card modal-card broadcast-modal" role="dialog" aria-modal="true" aria-label="批量群发" data-testid="broadcast-modal">
+        <div className="modal-head"><div><p className="eyebrow">Broadcast</p><h3>批量群发</h3></div><button type="button" className="icon-button" aria-label="关闭群发" disabled={broadcastBusy} onClick={() => setBroadcastOpen(false)}>×</button></div>
+        <p className="broadcast-hint">从当前已加载的会话里勾选收件人（最多 20 个），每个会话发送同一段文字，发送间隔约 1.5 秒以降低风控风险。</p>
+        <div className="broadcast-list">{controller.state.conversations.length === 0 && <span className="messages-quick-empty">暂无可选会话</span>}{controller.state.conversations.map((conversation) => <label key={conversation.conversationId} className="broadcast-item"><input type="checkbox" checked={broadcastIds.includes(conversation.conversationId)} disabled={broadcastBusy || (!broadcastIds.includes(conversation.conversationId) && broadcastIds.length >= 20)} onChange={(event) => setBroadcastIds((previous) => event.target.checked ? [...previous, conversation.conversationId] : previous.filter((id) => id !== conversation.conversationId))} /><span><strong>{conversationDisplayName(conversation)}</strong><small>{conversation.lastMessagePreview || '暂无消息'}</small></span></label>)}</div>
+        <TextAreaField label="群发内容" rows={4} value={broadcastText} onChange={(event) => setBroadcastText(event.target.value)} maxLength={500} placeholder="输入要发送给所有选中会话的消息" />
+        {broadcastMessage && <p className="broadcast-msg" role="status">{broadcastMessage}</p>}
+        <div className="modal-actions"><span className="broadcast-count">已选 {broadcastIds.length} / 20 个会话</span><Button variant="ghost" type="button" disabled={broadcastBusy} onClick={() => setBroadcastOpen(false)}>关闭</Button><Button variant="primary" type="button" disabled={broadcastBusy} onClick={() => void submitBroadcast()}>{broadcastBusy ? '发送中…' : '开始群发'}</Button></div>
+      </div></div>}
       {noteOpen && activeConversation && <div className="messages-note-panel" role="dialog" aria-label="会话标签与备注" data-testid="conversation-note-panel">
         <div className="messages-quick-head"><strong>标签与备注</strong><span>仅本机保存，用于整理会话</span></div>
         <InputField type="text" label="标签（逗号或空格分隔，最多 8 个）" value={tagInput} onChange={(event) => setTagInput(event.target.value)} placeholder="例如：意向高，待付款" />
@@ -215,7 +230,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
         <div className="messages-quick-add"><button className="btn primary" type="button" data-testid="conversation-note-save" onClick={saveNotePanel}>保存</button><button className="btn ghost" type="button" onClick={() => setNoteOpen(false)}>取消</button></div>
       </div>}
       <aside className="messages-sidebar">
-        <div className="messages-sidebar-header"><div><strong>会话</strong>{conversationsLoading ? <small className="messages-header-loading" role="status" aria-label="正在加载会话"><span className="messages-header-loading-line" aria-hidden="true" /></small> : <small>{controller.state.conversations.length} 个已加载{controller.state.hasMore ? '，还有更多' : ''}</small>}</div><button className="icon-button messages-refresh-button" type="button" onClick={() => void controller.reload()} aria-label="刷新会话" title="刷新会话"><svg className="messages-refresh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-3L4 10" /><path d="M4 5v5h5" /><path d="M4 13a8 8 0 0 0 14.7 3L20 14" /><path d="M20 19v-5h-5" /></svg></button></div>
+        <div className="messages-sidebar-header"><div><strong>会话</strong>{conversationsLoading ? <small className="messages-header-loading" role="status" aria-label="正在加载会话"><span className="messages-header-loading-line" aria-hidden="true" /></small> : <small>{controller.state.conversations.length} 个已加载{controller.state.hasMore ? '，还有更多' : ''}</small>}</div><button className="btn ghost btn-small" type="button" data-testid="broadcast-open" onClick={() => { setBroadcastOpen(true); setBroadcastMessage(''); }}>群发</button><button className="icon-button messages-refresh-button" type="button" onClick={() => void controller.reload()} aria-label="刷新会话" title="刷新会话"><svg className="messages-refresh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-3L4 10" /><path d="M4 5v5h5" /><path d="M4 13a8 8 0 0 0 14.7 3L20 14" /><path d="M20 19v-5h-5" /></svg></button></div>
         <div className="messages-sidebar-tools">
           <div className="messages-account-scope">
             <SelectField aria-label="显示账号" className="messages-account-select" value={listAccountId ?? '__all__'} onChange={(event) => setListAccountId(event.target.value === '__all__' ? undefined : event.target.value)} options={[{ value: '__all__', label: accounts.length > 1 ? `全部账号（${accounts.length}）` : '全部账号' }, ...accounts.map((account) => ({ value: account.id, label: account.displayName || account.sellerRef || account.id }))]} />

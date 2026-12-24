@@ -9,6 +9,7 @@ export interface MessagesApi {
   sendMessage(input: { accountId?: string; conversationId: string; text: string; idempotencyKey: string }): Promise<MessageVM>;
   sendImage(input: { accountId?: string; conversationId: string; file: File; idempotencyKey: string }): Promise<MessageVM>;
   setTradeRole?(input: { conversationId: string; tradeRole: 'seller' | 'buyer' }): Promise<ConversationVM>;
+  broadcastMessages?(input: { conversationIds: string[]; text: string; idempotencyKey: string }): Promise<{ sent: number; failed: number; results: Array<{ conversationId: string; ok: boolean; message?: string }> }>;
   openRealtime(input: { accountId?: string; conversationId: string; cursor: number; onEvent: (event: RealtimeEvent) => void; onOpen?: () => void; onClose?: () => void; onError?: () => void }): { close: () => void };
 }
 
@@ -40,6 +41,12 @@ export function createMessagesApi(input: { get: <T>(path: string) => Promise<T>;
       if (!input.post) throw new Error('messages role api unavailable');
       const payload = await input.post<Envelope<ConversationVM>>(`/api/v1/conversations/${encodeURIComponent(query.conversationId)}/trade-role`, { tradeRole: query.tradeRole }, { headers: { 'Idempotency-Key': `trade-role-${query.conversationId}-${query.tradeRole}-${Date.now()}` } });
       if (!payload.data) throw new Error('conversation role returned no data');
+      return payload.data;
+    },
+    async broadcastMessages(query) {
+      if (!input.post) throw new Error('messages broadcast api unavailable');
+      const payload = await input.post<Envelope<{ sent: number; failed: number; results: Array<{ conversationId: string; ok: boolean; message?: string }> }>>('/api/v1/messages/broadcast', { conversationIds: query.conversationIds, text: query.text }, { headers: { 'Idempotency-Key': query.idempotencyKey } });
+      if (!payload.data) throw new Error('broadcast returned no data');
       return payload.data;
     },
     async sendMessage(query) {
