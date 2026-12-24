@@ -1,11 +1,11 @@
 {
-  "version": "1.1.6",
-  "publishedAt": "2026-12-24T10:51:56.058Z",
-  "notes": "咸鱼助手 v1.1.6 更新：\n• 发布商品弹窗新增「定时发布」：选择日期时间后加入定时任务（支持同时勾选多个账号），到点自动逐个账号发布，成功/失败弹出提示和 Windows 通知\n• 定时任务保存在本机 IndexedDB（含待发布图片），软件保持运行（关闭窗口留在托盘也可）即可按时执行；触发一次后即移除，不会重复发布\n• 更新公共控件迁移测试以允许弹窗使用共享 TextAreaField",
+  "version": "1.1.7",
+  "publishedAt": "2026-12-24T10:58:09.944Z",
+  "notes": "咸鱼助手 v1.1.7 更新：\n• 发布商品弹窗彻底去除所有阴影（表单卡片、吸底按钮栏、按钮），弹窗完整贴合圆角窗口内边距，不再投下外阴影\n• 统一修正详情/知识库/自动化/订单抽屉与卡券、账号弹窗的背景透底与阴影问题，弹层全部限制在圆角窗口内",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.6.zip",
-    "size": 1157872,
-    "sha256": "ccf482aa409362688b5322a4e3f3baa0d8a7a5f629740f053b331a3025f3e1a3",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.6/xianyu-assistant-update-1.1.6.zip"
+    "fileName": "xianyu-assistant-update-1.1.7.zip",
+    "size": 1157958,
+    "sha256": "10048ebb89a7940f9d8c0832a0b78e119f3f3326e2a75a702aafc87e14df21ae",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.7/xianyu-assistant-update-1.1.7.zip"
   }
 }
