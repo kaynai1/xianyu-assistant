@@ -475,3 +475,7 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .products-edit-images-list span { display: inline-flex; align-items: center; gap: 4px; max-width: 210px; padding: 3px 6px 3px 4px; border-radius: 8px; background: #fff; color: #4d5278; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .products-edit-images-list em { flex: 0 0 auto; padding: 1px 5px; border-radius: 999px; background: rgba(91, 108, 240, .12); color: #5b6cf0; font-style: normal; font-weight: 700; font-size: 10px; }
 .products-edit-images-list button { flex: 0 0 auto; border: 0; background: transparent; color: #8a8fb3; cursor: pointer; font-size: 13px; line-height: 1; }
+
+/* The window is transparent: never paint a shadow around the outer shell (it shows up as dark edges on all four sides) */
+.has-desktop-frame .desktop-shell, .desktop-shell { box-shadow: none !important; filter: none !important; }
+.has-desktop-frame .sidebar { box-shadow: none !important; }

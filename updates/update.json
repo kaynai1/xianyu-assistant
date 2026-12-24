@@ -1,11 +1,11 @@
 {
-  "version": "1.1.12",
-  "publishedAt": "2026-12-24T11:55:09.845Z",
-  "notes": "咸鱼助手 v1.1.12 更新：\n• 优化买家昵称/头像补全策略：每次刷新最多补查 12 个缺失会话并逐个间隔查询，公开资料接口被风控时暂停 30 分钟，避免反复触发风控（不影响账号在线状态）\n• 其余功能与 v1.1.11 相同（昵称头像修复、一键多账号同款擦亮）",
+  "version": "1.1.13",
+  "publishedAt": "2026-12-24T12:00:39.961Z",
+  "notes": "咸鱼助手 v1.1.13 更新：\n• 移除软件外框与侧栏的阴影：整个圆角窗口四周不再出现一圈暗影，界面更干净贴合桌面",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.12.zip",
-    "size": 1161068,
-    "sha256": "41cc6fabdd58dd1dce3b6fff011b47b22a9713b5dde41e63144135410f1e33a6",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.12/xianyu-assistant-update-1.1.12.zip"
+    "fileName": "xianyu-assistant-update-1.1.13.zip",
+    "size": 1161087,
+    "sha256": "b527f546aed1e906e8a31bd41adcb0aca46a0be7f7b1bb913ec86a4f31bbe852",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.13/xianyu-assistant-update-1.1.13.zip"
   }
 }
