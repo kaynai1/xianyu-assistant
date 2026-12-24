@@ -9,13 +9,15 @@ import { useMessagesController } from '../controller';
 import { filterConversations } from '../model';
 import { emojiURL, renderXianyuTextWithCaret, xianyuEmojis } from '../xianyu-emojis';
 import { ConnectionBanner } from './ConnectionBanner';
-import { ConversationList, ConversationListState, conversationPeerRoleBadge } from './ConversationList';
+import { ConversationList, ConversationListState, conversationDisplayName, conversationPeerRoleBadge } from './ConversationList';
 import type { ConversationTradeRole } from '../types';
 import { MessageTimeline } from './MessageTimeline';
 import { ConversationListSkeleton, TimelineSkeleton } from './MessagesSkeletons';
 import { SearchField } from '../../../shared/ui/SearchField';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { InputField } from '../../../shared/ui/InputField';
+import { TextAreaField } from '../../../shared/ui/TextAreaField';
+import { readAllConversationMeta, subscribeConversationMeta, updateConversationMeta, type ConversationMeta } from '../conversation-meta';
 import './messages.css';
 
 export function readConversationIdFromLocation(): string | undefined {
@@ -37,6 +39,15 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   const [roleFilter, setRoleFilter] = useState<'all' | ConversationTradeRole>('all');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [metaMap, setMetaMap] = useState<Record<string, ConversationMeta>>(() => readAllConversationMeta());
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [tagInput, setTagInput] = useState('');
+  const [noteInput, setNoteInput] = useState('');
+  useEffect(() => subscribeConversationMeta(() => setMetaMap(readAllConversationMeta())), []);
+  useEffect(() => { setNoteOpen(false); }, [controller.state.activeConversationId]);
+  function openNotePanel() { const id = controller.state.activeConversationId; const meta = id ? metaMap[id] : undefined; setTagInput((meta?.tags ?? []).join('，')); setNoteInput(meta?.note ?? ''); setNoteOpen((open) => !open); }
+  function saveNotePanel() { const id = controller.state.activeConversationId; if (!id) return; const tags = tagInput.split(/[,，\s]+/).map((tag) => tag.trim()).filter(Boolean).slice(0, 8); updateConversationMeta(id, { tags, note: noteInput.trim().slice(0, 300) }); setNoteOpen(false); }
+  function togglePin() { const id = controller.state.activeConversationId; if (!id) return; updateConversationMeta(id, { pinned: !metaMap[id]?.pinned }); }
   const [quickInput, setQuickInput] = useState('');
   const [quickReplies, setQuickReplies] = useState<string[]>(() => {
     try { const raw = window.localStorage.getItem('xianyu.quickReplies.v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []; } catch { return []; }
@@ -56,8 +67,8 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   const activeConversation = controller.state.conversations.find((conversation) => conversation.conversationId === controller.state.activeConversationId);
   const visibleConversations = useMemo(() => {
     const filtered = filterConversations(controller.state.conversations, search, unreadOnly);
-    if (roleFilter === 'all') return filtered;
-    return filtered.filter((conversation) => (conversation.tradeRole ?? 'unknown') === roleFilter);
+    const scoped = roleFilter === 'all' ? filtered : filtered.filter((conversation) => (conversation.tradeRole ?? 'unknown') === roleFilter);
+    return [...scoped].sort((a, b) => Number(Boolean(metaMap[b.conversationId]?.pinned)) - Number(Boolean(metaMap[a.conversationId]?.pinned)));
   }, [controller.state.conversations, search, unreadOnly, roleFilter]);
   const conversationsLoading = controller.state.listPhase === 'loading';
 
@@ -197,6 +208,12 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   return <section className="page-stack messages-domain" data-messages-domain>
     <div className="messages-layout card panel">
       <h1 className="messages-visually-hidden">在线聊天</h1>
+      {noteOpen && activeConversation && <div className="messages-note-panel" role="dialog" aria-label="会话标签与备注" data-testid="conversation-note-panel">
+        <div className="messages-quick-head"><strong>标签与备注</strong><span>仅本机保存，用于整理会话</span></div>
+        <InputField type="text" label="标签（逗号或空格分隔，最多 8 个）" value={tagInput} onChange={(event) => setTagInput(event.target.value)} placeholder="例如：意向高，待付款" />
+        <TextAreaField label="备注" rows={3} value={noteInput} onChange={(event) => setNoteInput(event.target.value)} placeholder="记录买家需求、约定价格、发货信息等" />
+        <div className="messages-quick-add"><button className="btn primary" type="button" data-testid="conversation-note-save" onClick={saveNotePanel}>保存</button><button className="btn ghost" type="button" onClick={() => setNoteOpen(false)}>取消</button></div>
+      </div>}
       <aside className="messages-sidebar">
         <div className="messages-sidebar-header"><div><strong>会话</strong>{conversationsLoading ? <small className="messages-header-loading" role="status" aria-label="正在加载会话"><span className="messages-header-loading-line" aria-hidden="true" /></small> : <small>{controller.state.conversations.length} 个已加载{controller.state.hasMore ? '，还有更多' : ''}</small>}</div><button className="icon-button messages-refresh-button" type="button" onClick={() => void controller.reload()} aria-label="刷新会话" title="刷新会话"><svg className="messages-refresh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-3L4 10" /><path d="M4 5v5h5" /><path d="M4 13a8 8 0 0 0 14.7 3L20 14" /><path d="M20 19v-5h-5" /></svg></button></div>
         <div className="messages-sidebar-tools">
@@ -217,15 +234,15 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
         {controller.state.listPhase === 'forbidden' && <ConversationListState error role="alert">无权读取该账号会话。</ConversationListState>}
         {controller.state.listPhase === 'error' && <ConversationListState error role="alert">{controller.state.error?.message}<button className="btn ghost" type="button" onClick={() => void controller.reload()}>重试</button></ConversationListState>}
         {controller.state.listPhase === 'success' && visibleConversations.length === 0 && <ConversationListState><strong>没有匹配的会话</strong><span>试试用户昵称、商品标题或最后一条消息。</span></ConversationListState>}
-        {controller.state.listPhase === 'success' && visibleConversations.length > 0 && <ConversationList conversations={visibleConversations} accountNames={showAccountTags ? accountNames : undefined} activeConversationId={controller.state.activeConversationId} onSelect={controller.setActiveConversation} hasMore={Boolean(search.trim() === '' && !unreadOnly && roleFilter === 'all' && controller.state.hasMore)} loadingMore={controller.state.loadingMore} onLoadMore={() => void controller.loadMoreConversations()} />}
+        {controller.state.listPhase === 'success' && visibleConversations.length > 0 && <ConversationList conversations={visibleConversations} metaMap={metaMap} accountNames={showAccountTags ? accountNames : undefined} activeConversationId={controller.state.activeConversationId} onSelect={controller.setActiveConversation} hasMore={Boolean(search.trim() === '' && !unreadOnly && roleFilter === 'all' && controller.state.hasMore)} loadingMore={controller.state.loadingMore} onLoadMore={() => void controller.loadMoreConversations()} />}
       </aside>
       <main className="messages-main">
         <header className="messages-main-header">
           <div className="messages-main-identity">
-            <span className="messages-main-avatar">{activeConversation?.buyerAvatarUrl ? <img src={activeConversation.buyerAvatarUrl} alt="" /> : (activeConversation?.buyerDisplayName || activeConversation?.buyerRef || '会').slice(0, 1)}</span>
+            <span className="messages-main-avatar">{activeConversation?.buyerAvatarUrl ? <img src={activeConversation.buyerAvatarUrl} alt="" /> : (activeConversation ? conversationDisplayName(activeConversation) : '会').slice(0, 1)}</span>
             <div>
               <span className="messages-main-title-row">
-                <strong>{activeConversation?.buyerDisplayName || activeConversation?.buyerRef || '选择会话'}</strong>
+                <strong>{activeConversation ? conversationDisplayName(activeConversation) : '选择会话'}</strong>
                 {(() => {
                   const badge = conversationPeerRoleBadge(activeConversation?.tradeRole);
                   return badge ? <span className={`messages-role-badge ${badge.className}`}>对方：{badge.label}</span> : null;
@@ -235,6 +252,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
               <small>{activeConversation ? `用户 ID：${activeConversation.buyerRef}${activeConversation.tradeRole === 'buyer' ? ' · 当前账号为买家（不自动回复）' : activeConversation.tradeRole === 'unknown' ? ' · 买卖角色待确认（暂不自动回复）' : ''}` : '从左侧选择一个会话'}</small>
             </div>
           </div>
+          {activeConversation && <span className="messages-meta-actions"><button className="btn ghost btn-small" type="button" data-testid="conversation-pin" aria-pressed={Boolean(metaMap[activeConversation.conversationId]?.pinned)} onClick={togglePin}>{metaMap[activeConversation.conversationId]?.pinned ? '取消置顶' : '置顶'}</button><button className="btn ghost btn-small" type="button" data-testid="conversation-note-toggle" aria-expanded={noteOpen} onClick={openNotePanel}>标签/备注</button></span>}
           <div className="messages-main-header-meta"><span>{activeConversation?.itemTitle || '未关联商品'}</span><span className="messages-live-badge">真实连接</span><span className={`messages-connection-dot ${controller.state.realtimePhase}`} aria-hidden="true" /><ConnectionBanner phase={controller.state.realtimePhase} onRetry={controller.retryRealtime} /></div>
         </header>
         {controller.state.activeConversationId ? <>
@@ -245,7 +263,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
             loadingMoreHistory={controller.state.loadingMoreHistory}
             onLoadMore={() => void controller.loadMoreMessages()}
             onOpenImage={setChatImagePreviewUrl}
-            inboundParticipant={{ displayName: activeConversation?.buyerDisplayName || activeConversation?.buyerRef || (activeConversation?.tradeRole === 'buyer' ? '卖家' : activeConversation?.tradeRole === 'unknown' ? '对方' : '买家'), avatarUrl: activeConversation?.buyerAvatarUrl }}
+            inboundParticipant={{ displayName: activeConversation ? conversationDisplayName(activeConversation) : '对方', avatarUrl: activeConversation?.buyerAvatarUrl }}
             outboundParticipant={{ displayName: activeAccount.displayName || activeAccount.sellerRef || '我', avatarUrl: activeAccount.avatarUrl }}
           />
           <Form className="messages-composer" onSubmit={(event) => { event.preventDefault(); void handleComposerSubmit(); }}>

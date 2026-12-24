@@ -1,3 +1,4 @@
+import type { ConversationMeta } from '../conversation-meta';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ConversationTradeRole, ConversationVM } from '../types';
 
@@ -9,8 +10,13 @@ export function conversationPeerRoleBadge(tradeRole?: ConversationTradeRole): { 
 }
 
 export function conversationDisplayName(conversation: Pick<ConversationVM, 'buyerDisplayName' | 'buyerRef' | 'tradeRole'>): string {
-  const name = conversation.buyerDisplayName?.trim() || conversation.buyerRef?.trim();
-  if (name) return name;
+  const rawName = conversation.buyerDisplayName?.trim() || '';
+  const ref = conversation.buyerRef?.trim() || '';
+  // Xianyu sometimes stores a system event line (e.g. "买家已拍下，待付款") as the display name.
+  // Treat those as missing names and show the buyer id instead so the peer stays identifiable.
+  const placeholder = !rawName || /^(买家|卖家|对方|系统|用户)(已|申请|发起|确认|取消|修改|提醒|拍下|等待|待)|拍下|待付款|已付款|等待你发货|发起退款|申请退款|确认收货/.test(rawName);
+  if (rawName && !placeholder) return rawName;
+  if (ref) { const role = conversation.tradeRole === 'buyer' ? '卖家' : conversation.tradeRole === 'unknown' ? '对方' : '买家'; return role + ' ' + ref; }
   if (conversation.tradeRole === 'buyer') return '未知卖家';
   if (conversation.tradeRole === 'unknown') return '未知对方';
   return '未知买家';
@@ -42,9 +48,10 @@ function normalizeAvatarUrl(value?: string): string | undefined {
   return normalized.startsWith('//') ? `https:${normalized}` : normalized;
 }
 
-export function ConversationList({ conversations, activeConversationId, onSelect, hasMore, loadingMore, onLoadMore, accountNames }: {
+export function ConversationList({ conversations, activeConversationId, onSelect, hasMore, loadingMore, onLoadMore, accountNames, metaMap }: {
   conversations: ConversationVM[];
   accountNames?: Record<string, string>;
+  metaMap?: Record<string, ConversationMeta>;
   activeConversationId?: string;
   onSelect: (conversationId: string) => void;
   hasMore?: boolean;
@@ -53,7 +60,7 @@ export function ConversationList({ conversations, activeConversationId, onSelect
 }) {
   return <div className="messages-conversation-scroll" aria-label="会话列表">
     <div className="messages-conversation-list">
-      {conversations.map((conversation) => <button key={conversation.conversationId} type="button" data-conversation-id={conversation.conversationId} className={conversation.conversationId === activeConversationId ? 'active' : ''} onClick={() => onSelect(conversation.conversationId)}>
+      {conversations.map((conversation) => { const meta = metaMap?.[conversation.conversationId]; return <button key={conversation.conversationId} type="button" data-conversation-id={conversation.conversationId} className={conversation.conversationId === activeConversationId ? 'active' : ''} onClick={() => onSelect(conversation.conversationId)}>
         <ConversationAvatar conversation={conversation} />
         <span className="messages-conversation-copy">
           <span className="messages-conversation-title-row">
@@ -63,16 +70,18 @@ export function ConversationList({ conversations, activeConversationId, onSelect
               return badge ? <span className={`messages-role-badge ${badge.className}`}>{badge.label}</span> : null;
             })()}
             {accountNames?.[conversation.accountId] ? <span className="messages-account-tag">{accountNames[conversation.accountId]}</span> : null}
+            {meta?.pinned ? <span className="messages-pin-tag">置顶</span> : null}
           </span>
           <small>{conversation.lastMessagePreview || '暂无消息'}</small>
           <em>{conversation.itemTitle || '未关联商品'}</em>
+          {(meta?.tags?.length || meta?.note) ? <span className="messages-user-meta">{meta.tags?.map((tag) => <i className="messages-user-tag" key={tag}>{tag}</i>)}{meta.note ? <i className="messages-user-note">备注：{meta.note}</i> : null}</span> : null}
         </span>
         <span className="messages-conversation-meta">
           <small>{formatTime(conversation.lastMessageAt)}</small>
           {conversation.unreadCount > 0 && <b aria-label={`${conversation.unreadCount} 条未读`}>{conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</b>}
           {conversation.itemImageUrl && <img className="messages-conversation-item" src={conversation.itemImageUrl} alt={conversation.itemTitle || '商品缩略图'} />}
         </span>
-      </button>)}
+      </button>; })}
     </div>
     {hasMore && <button className="messages-load-more" type="button" onClick={onLoadMore} disabled={loadingMore} aria-label={loadingMore ? '正在加载更多会话' : '加载更多会话'}>{loadingMore ? <><span className="messages-inline-spinner" aria-hidden="true" /><span>加载中</span></> : '加载更多会话'}</button>}
   </div>;
