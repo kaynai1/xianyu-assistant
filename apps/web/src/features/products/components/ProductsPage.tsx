@@ -9,6 +9,8 @@ import { ProductDetailPanel } from './ProductDetailPanel';
 import { ProductDrawer } from './ProductDrawer';
 import { ProductEditSyncDialog } from './ProductEditSyncDialog';
 import { ProductGroupsDialog } from './ProductGroupsDialog';
+import { ScheduledTasksDialog } from './ScheduledTasksDialog';
+import { listScheduledPublishes, removeScheduledPublish, SCHEDULED_PUBLISH_EVENT, type ScheduledPublishTask } from '../scheduled-publish';
 import type { ProductGroupVM } from '../api';
 import { ProductListStateView } from './ProductStateView';
 import type { ProductVM } from '../types';
@@ -77,6 +79,17 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
   const [lifecycleToast, setLifecycleToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
   const [editSyncProduct, setEditSyncProduct] = useState<ProductVM | null>(null);
   const [groupsOpen, setGroupsOpen] = useState(false);
+  const [scheduledOpen, setScheduledOpen] = useState(false);
+  const [scheduledTasks, setScheduledTasks] = useState<ScheduledPublishTask[]>([]);
+  const refreshScheduledTasks = () => { void listScheduledPublishes().then(setScheduledTasks).catch(() => setScheduledTasks([])); };
+  useEffect(() => {
+    const open = () => { refreshScheduledTasks(); setScheduledOpen(true); };
+    const changed = () => refreshScheduledTasks();
+    window.addEventListener('xianyu-open-scheduled-tasks', open);
+    window.addEventListener(SCHEDULED_PUBLISH_EVENT, changed);
+    return () => { window.removeEventListener('xianyu-open-scheduled-tasks', open); window.removeEventListener(SCHEDULED_PUBLISH_EVENT, changed); };
+  }, []);
+  async function cancelScheduledTask(id: string) { await removeScheduledPublish(id).catch(() => undefined); refreshScheduledTasks(); }
   const [productGroups, setProductGroups] = useState<ProductGroupVM[]>([]);
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupMessage, setGroupMessage] = useState('');
@@ -228,6 +241,7 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
       {automationErrorToast && <Toast message={automationErrorToast} tone="error" onDismiss={() => setAutomationErrorToast(null)} />}
       {syncToast && <Toast message={syncToast} tone="error" onDismiss={() => setSyncToast(null)} />}
       {lifecycleToast && <Toast message={lifecycleToast.message} tone={lifecycleToast.tone} onDismiss={() => setLifecycleToast(null)} />}
+      {scheduledOpen && <ScheduledTasksDialog tasks={scheduledTasks} accountNames={accountNames} onClose={() => { setScheduledOpen(false); refreshScheduledTasks(); }} onCancel={cancelScheduledTask} />}
       {groupsOpen && <ProductGroupsDialog groups={productGroups} selectedCount={selectedProductIds.length} accountNames={accountNames} busy={groupBusy} message={groupMessage} onClose={() => setGroupsOpen(false)} onCreate={createGroup} onDelete={deleteGroup} />}
       {editSyncProduct && <ProductEditSyncDialog product={editSyncProduct} accounts={accounts} accountNames={accountNames} saving={controller.mutation.phase === 'saving'} onClose={() => setEditSyncProduct(null)} onSubmit={(input) => controller.editProduct(editSyncProduct, input)} loadSource={() => controller.prepareEditProduct(editSyncProduct)} />}
       {republishProduct && <ProductEditSyncDialog mode="republish" product={republishProduct} accounts={accounts} accountNames={accountNames} saving={controller.mutation.phase === 'saving'} onClose={() => setRepublishProduct(null)} onSubmit={(input) => controller.republishProduct(republishProduct, input)} loadSource={() => controller.prepareEditProduct(republishProduct)} />}

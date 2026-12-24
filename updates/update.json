@@ -1,11 +1,11 @@
 {
-  "version": "1.1.7",
-  "publishedAt": "2026-12-24T10:58:09.944Z",
-  "notes": "咸鱼助手 v1.1.7 更新：\n• 发布商品弹窗彻底去除所有阴影（表单卡片、吸底按钮栏、按钮），弹窗完整贴合圆角窗口内边距，不再投下外阴影\n• 统一修正详情/知识库/自动化/订单抽屉与卡券、账号弹窗的背景透底与阴影问题，弹层全部限制在圆角窗口内",
+  "version": "1.1.8",
+  "publishedAt": "2026-12-24T11:01:01.351Z",
+  "notes": "咸鱼助手 v1.1.8 更新：\n• 发布商品弹窗新增「定时任务」管理：可查看所有待执行/执行失败的定时发布任务（时间、标题、账号），支持取消待执行任务、删除失败记录\n• 修复发布商品弹窗残余阴影与位置内缩问题（v1.1.7 后续完善）",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.7.zip",
-    "size": 1157958,
-    "sha256": "10048ebb89a7940f9d8c0832a0b78e119f3f3326e2a75a702aafc87e14df21ae",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.7/xianyu-assistant-update-1.1.7.zip"
+    "fileName": "xianyu-assistant-update-1.1.8.zip",
+    "size": 1158782,
+    "sha256": "8e7c09cef9fd4e5583cced72d5e47607bd3eca8caedb7d86ffb5ac3adb532ee0",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.8/xianyu-assistant-update-1.1.8.zip"
   }
 }
