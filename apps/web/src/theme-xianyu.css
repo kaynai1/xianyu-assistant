@@ -365,3 +365,10 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 
 /* Quick replies button stays horizontal */
 .messages-tool-button.messages-quick-button { width: auto !important; min-width: 46px; height: 30px; padding: 0 10px !important; font-size: 12.5px !important; line-height: 1 !important; white-space: nowrap; word-break: keep-all; flex: 0 0 auto; }
+
+/* Keep the "真实连接" badge on one line even when the conversation title is long */
+.messages-live-badge { white-space: nowrap !important; flex: 0 0 auto; word-break: keep-all; }
+.messages-main-header-meta { min-width: 0; flex: 0 1 auto; }
+.messages-main-header-meta > span { white-space: nowrap; }
+.messages-main-header-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.messages-meta-actions { flex: 0 0 auto; white-space: nowrap; }
