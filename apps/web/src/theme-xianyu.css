@@ -479,3 +479,15 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 /* The window is transparent: never paint a shadow around the outer shell (it shows up as dark edges on all four sides) */
 .has-desktop-frame .desktop-shell, .desktop-shell { box-shadow: none !important; filter: none !important; }
 .has-desktop-frame .sidebar { box-shadow: none !important; }
+
+/* Search fields: the rounded wrapper is the only border — remove the inner input's own box */
+.ui-search-control input,
+.ui-search-control input:focus,
+.ui-search-control input:focus-visible,
+.products-search input,
+.products-search input:focus,
+.products-search input:focus-visible,
+.messages-search input,
+.messages-search input:focus,
+.workspace-search input,
+.workspace-search input:focus { border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; border-radius: 0 !important; }
