@@ -17,6 +17,7 @@ import { SearchField } from '../../../shared/ui/SearchField';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { InputField } from '../../../shared/ui/InputField';
 import { Button } from '../../../shared/ui/Button';
+import { useEscapeDismiss } from '../../../shared/ui/useEscapeDismiss';
 import { TextAreaField } from '../../../shared/ui/TextAreaField';
 import { readAllConversationMeta, subscribeConversationMeta, updateConversationMeta, type ConversationMeta } from '../conversation-meta';
 import './messages.css';
@@ -46,6 +47,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   const [broadcastIds, setBroadcastIds] = useState<string[]>([]);
   const [broadcastText, setBroadcastText] = useState('');
   const [broadcastBusy, setBroadcastBusy] = useState(false);
+  useEscapeDismiss(broadcastOpen && !broadcastBusy, () => setBroadcastOpen(false));
   const [broadcastMessage, setBroadcastMessage] = useState('');
   async function submitBroadcast() { if (!api.broadcastMessages || broadcastBusy) return; const text = broadcastText.trim(); if (!text) { setBroadcastMessage('请输入要发送的内容'); return; } if (broadcastIds.length === 0) { setBroadcastMessage('请先勾选要发送的会话'); return; } if (!window.confirm(`将向选中的 ${broadcastIds.length} 个会话各发送一条消息，会话之间间隔约 1.5 秒。确认发送？`)) return; setBroadcastBusy(true); setBroadcastMessage('正在逐个发送，请勿关闭…'); try { const result = await api.broadcastMessages({ conversationIds: broadcastIds, text, idempotencyKey: 'broadcast-' + Date.now() }); const failed = result.results.filter((item) => !item.ok); setBroadcastMessage(`发送完成：成功 ${result.sent} 个，失败 ${result.failed} 个` + (failed.length ? '（' + failed.slice(0, 3).map((item) => item.message || '发送失败').join('；') + '）' : '')); } catch (error) { setBroadcastMessage('群发失败：' + (error instanceof Error ? error.message : '未知错误')); } finally { setBroadcastBusy(false); } }
   const [tagInput, setTagInput] = useState('');
@@ -264,7 +266,7 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
                 })()}
                 {showAccountTags && activeConversation ? <span className="messages-account-tag">{accountNames[activeConversation.accountId]}</span> : null}
               </span>
-              <small>{activeConversation ? `用户 ID：${activeConversation.buyerRef}${activeConversation.tradeRole === 'buyer' ? ' · 当前账号为买家（不自动回复）' : activeConversation.tradeRole === 'unknown' ? ' · 买卖角色待确认（暂不自动回复）' : ''}` : '从左侧选择一个会话'}</small>
+              <small>{activeConversation ? `${conversationDisplayName(activeConversation).includes(activeConversation.buyerRef) ? '对方昵称未同步，已用用户 ID 显示' : '用户 ID：' + activeConversation.buyerRef}${activeConversation.tradeRole === 'buyer' ? ' · 当前账号为买家（不自动回复）' : activeConversation.tradeRole === 'unknown' ? ' · 买卖角色待确认（暂不自动回复）' : ''}` : '从左侧选择一个会话'}</small>
             </div>
           </div>
           {activeConversation && <span className="messages-meta-actions"><button className="btn ghost btn-small" type="button" data-testid="conversation-pin" aria-pressed={Boolean(metaMap[activeConversation.conversationId]?.pinned)} onClick={togglePin}>{metaMap[activeConversation.conversationId]?.pinned ? '取消置顶' : '置顶'}</button><button className="btn ghost btn-small" type="button" data-testid="conversation-note-toggle" aria-expanded={noteOpen} onClick={openNotePanel}>标签/备注</button></span>}

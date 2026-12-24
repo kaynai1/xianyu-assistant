@@ -1,11 +1,11 @@
 {
-  "version": "1.1.9",
-  "publishedAt": "2026-12-24T11:30:52.935Z",
-  "notes": "咸鱼助手 v1.1.9 更新：\n• 「重发更新」支持替换商品图片：在重发更新弹窗里可选最多 9 张新图片（第一张为封面），不选则沿用旧商品原图；多账号同款同步重发时也会使用新图片\n• 后端重发接口支持 multipart 图片上传（未传图片时保持原有行为）",
+  "version": "1.1.10",
+  "publishedAt": "2026-12-24T11:38:35.831Z",
+  "notes": "咸鱼助手 v1.1.10 更新：\n• 体验优化：编辑同步、重发更新、同款分组、定时任务、批量群发等弹窗现在都支持按 Esc 键关闭（已保存/发送中时不会误关）\n• 设置页新增叮咚提示音「试听提示音」按钮，可直接检查音量\n• 聊天顶部当买家昵称未同步时，副标题不再重复显示同一个用户 ID，改为提示「对方昵称未同步，已用用户 ID 显示」",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.9.zip",
-    "size": 1159457,
-    "sha256": "a9b3fb3b316188d8a95f303f92903bbb886093fb0a2eb7ed1b61ad796c58b7ed",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.9/xianyu-assistant-update-1.1.9.zip"
+    "fileName": "xianyu-assistant-update-1.1.10.zip",
+    "size": 1159641,
+    "sha256": "8a16b8b4926a1f1f0a7ed5452060f38ec1975624e27f4f08746700ac99c9a8c2",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.10/xianyu-assistant-update-1.1.10.zip"
   }
 }

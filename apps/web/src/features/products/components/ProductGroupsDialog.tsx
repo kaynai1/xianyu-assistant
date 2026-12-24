@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ProductGroupVM } from '../api';
 import { InputField } from '../../../shared/ui/InputField';
+import { useEscapeDismiss } from '../../../shared/ui/useEscapeDismiss';
 
 export function ProductGroupsDialog({ groups, selectedCount = 0, accountNames, busy, message, onClose, onCreate, onDelete }: {
   groups: ProductGroupVM[];
@@ -13,6 +14,7 @@ export function ProductGroupsDialog({ groups, selectedCount = 0, accountNames, b
   onDelete: (groupId: string) => Promise<void>;
 }) {
   const [name, setName] = useState('');
+  useEscapeDismiss(!busy, onClose);
   const canCreate = Boolean(name.trim()) && selectedCount > 0 && !busy;
   return <div className="products-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <div className="products-confirm-dialog product-groups-dialog" role="dialog" aria-modal="true" aria-label="同款分组">

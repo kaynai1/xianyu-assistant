@@ -6,6 +6,7 @@ import type { ProductEditOutcome } from '../controller';
 import { formatYuan, yuanToMinor } from '../product-publish';
 import { InputField } from '../../../shared/ui/InputField';
 import { TextAreaField } from '../../../shared/ui/TextAreaField';
+import { useEscapeDismiss } from '../../../shared/ui/useEscapeDismiss';
 
 interface EditFormErrors {
   title?: string;
@@ -27,6 +28,7 @@ export function ProductEditSyncDialog({ mode = 'edit', product, accounts, accoun
   loadSource: () => Promise<{ ok: boolean; source?: ProductEditSourceVM; message?: string }>;
 }) {
   const isRepublish = mode === 'republish';
+  useEscapeDismiss(!saving, onClose);
   const [replacementImages, setReplacementImages] = useState<File[]>([]);
   const replacementInputRef = useRef<HTMLInputElement>(null);
   function addReplacementImages(files: File[]) { const images = files.filter((file) => /^image\//.test(file.type)); if (images.length === 0) return; setReplacementImages((previous) => [...previous, ...images].slice(0, 9)); }

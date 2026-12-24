@@ -104,6 +104,14 @@ export function DesktopPreferences() {
     finally { setPolishBusy(false); }
   }
 
+  function previewSound() {
+    try {
+      const audio = new Audio('/sounds/dingdong.wav');
+      audio.volume = sound.volume;
+      void audio.play().catch(() => undefined);
+    } catch { /* ignore */ }
+  }
+
   function updateSound(patch: Partial<{ enabled: boolean; volume: number }>) {
     const next = { ...sound, ...patch };
     setSound(next);
@@ -186,6 +194,7 @@ export function DesktopPreferences() {
         <h3>新消息提示音</h3>
         <label className="desktop-prefs-switch"><input type="checkbox" checked={sound.enabled} onChange={(event) => updateSound({ enabled: event.target.checked })} /><span><strong>叮咚提示音</strong><small>任意账号收到买家新消息时播放</small></span></label>
         <label className="desktop-prefs-volume">音量 <b>{Math.round(sound.volume * 100)}%</b><input type="range" min={0} max={100} value={Math.round(sound.volume * 100)} disabled={!sound.enabled} onChange={(event) => updateSound({ volume: Number(event.target.value) / 100 })} /></label>
+        <div className="desktop-prefs-row"><button className="btn ghost btn-small" type="button" data-testid="preview-sound" disabled={!sound.enabled} onClick={previewSound}>试听提示音</button><span className="desktop-prefs-msg">点击播放一次叮咚声，检查音量是否合适</span></div>
         <p className="desktop-prefs-note">提示音使用内置 dingdong.wav；也可以在 Windows 音量合成器里单独调节「咸鱼助手」的音量。</p>
       </section>
 

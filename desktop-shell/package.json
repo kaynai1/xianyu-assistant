@@ -1,7 +1,7 @@
 {
   "name": "xianyu-assistant-desktop",
   "productName": "咸鱼助手",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "description": "咸鱼助手 - 闲鱼多账号聚合运营桌面软件",
   "main": "main.js",
   "private": true,

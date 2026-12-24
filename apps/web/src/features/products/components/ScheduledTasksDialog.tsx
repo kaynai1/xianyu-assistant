@@ -1,5 +1,6 @@
 import type { ScheduledPublishTask } from '../scheduled-publish';
 import { Button } from '../../../shared/ui/Button';
+import { useEscapeDismiss } from '../../../shared/ui/useEscapeDismiss';
 
 export function formatScheduledTime(value: string): string {
   const date = new Date(value);
@@ -13,6 +14,7 @@ export function ScheduledTasksDialog({ tasks, accountNames, onClose, onCancel }:
   onClose: () => void;
   onCancel: (id: string) => void | Promise<void>;
 }) {
+  useEscapeDismiss(true, onClose);
   return <div className="products-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="products-confirm-dialog scheduled-tasks-dialog" role="dialog" aria-modal="true" aria-label="定时发布任务" data-testid="scheduled-tasks-dialog">
       <div className="scheduled-tasks-head">
