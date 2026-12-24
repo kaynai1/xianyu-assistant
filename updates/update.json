@@ -1,11 +1,11 @@
 {
-  "version": "1.1.14",
-  "publishedAt": "2026-12-24T13:38:52.753Z",
-  "notes": "咸鱼助手 v1.1.14 更新：\n• Agent 动态的失败记录现在直接显示失败原因（例如「模型服务返回错误（HTTP，检查模型配置或服务商状态）」「模型服务暂不可用」「模型响应超时」），不再只显示泛泛的「回复生成失败」",
+  "version": "1.1.15",
+  "publishedAt": "2026-12-24T13:47:38.537Z",
+  "notes": "咸鱼助手 v1.1.15 更新：\n• 进一步收敛买家昵称/头像补全：每次刷新最多补查 5 个缺失会话、间隔 300ms；公开资料接口任何失败（含风控、凭证重试耗尽）都会暂停 30 分钟并跳过，避免日志刷屏和触发风控\n• 资料查询失败不会影响账号在线状态",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.14.zip",
-    "size": 1161269,
-    "sha256": "0e80e53540ffda54742638079dda60b5ab07714fb8010994bd97fb60e7e46e96",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.14/xianyu-assistant-update-1.1.14.zip"
+    "fileName": "xianyu-assistant-update-1.1.15.zip",
+    "size": 1161355,
+    "sha256": "731be9f484139dd6c02610abd5b91c6bb89a0f3d3870b5c84dd1cc7731151151",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.15/xianyu-assistant-update-1.1.15.zip"
   }
 }

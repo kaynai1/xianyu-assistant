@@ -131,9 +131,10 @@ export class XianyuImService {
       // Resolve every incomplete row, but keep the external profile calls bounded
       // so a large conversation page does not create an unbounded request burst.
       // Resolve sequentially and cap each refresh so a burst of profile lookups cannot trip platform risk control.
-      for (const item of enrichTargets.slice(0, 12)) {
+      for (const item of enrichTargets.slice(0, 5)) {
+        if ((this.identityLookupSuspendedUntil.get(accountId) ?? 0) > Date.now() && (this.headLookupSuspendedUntil.get(accountId) ?? 0) > Date.now()) break;
         enrichedEntries.push([item.externalConversationRef, await this.enrichConversationIdentity(adminId, accountId, item)]);
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        await new Promise((resolve) => setTimeout(resolve, 300));
       }
       const enrichedByRef = new Map(enrichedEntries);
       const account = await this.store.getAccount(adminId, accountId);
@@ -1316,7 +1317,8 @@ export class XianyuImService {
         if (head?.success) {
           name = name ?? realName(head.buyerDisplayName);
           avatar = avatar ?? head.buyerAvatarUrl;
-        } else if (head && (head.errorCode === 'ACCOUNT_VALIDATION_REQUIRED' || /FAIL_SYS_USER_VALIDATE|RGV587/i.test(head.message ?? ''))) {
+        } else {
+          // Any failure (risk challenge, credential retry exhaustion, etc.) pauses profile lookups; they are optional decorations only.
           this.headLookupSuspendedUntil.set(accountId, Date.now() + 30 * 60_000);
         }
       } catch { /* ignore */ }
