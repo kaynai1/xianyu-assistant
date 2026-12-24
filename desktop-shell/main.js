@@ -636,6 +636,22 @@ function registerDesktopIpc() {
   ipcMain.on('fishagent:tray:status', (_event, payload) => { try { if (tray) { const unread = Number(payload && payload.unread) || 0; tray.setToolTip('咸鱼助手' + (unread > 0 ? ` · ${unread} 条未读` : '')); } } catch { /* ignore */ } });
 }
 
+// Legacy builds shipped as FishAgent.exe. If that binary is launched (or an old shortcut
+// still points at it), transparently copy/relaunch as 咸鱼助手.exe so users keep the new
+// name, icon and toast identity without reinstalling.
+function migrateLegacyExeIfNeeded() {
+  if (isDev) return false;
+  try {
+    if (path.basename(process.execPath).toLowerCase() !== 'fishagent.exe') return false;
+    const dir = path.dirname(process.execPath);
+    const target = path.join(dir, '咸鱼助手.exe');
+    if (!fs.existsSync(target)) fs.copyFileSync(process.execPath, target);
+    spawn(target, process.argv.slice(1), { detached: true, stdio: 'ignore', cwd: dir }).unref();
+    app.quit();
+    return true;
+  } catch { return false; }
+}
+
 function createWindow() {
   const savedWindow = loadWindowState();
   mainWindow = new BrowserWindow({
@@ -727,7 +743,7 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
     stopServices().finally(() => app.exit(0));
   });
-  app.whenReady().then(() => { try { app.setName('咸鱼助手'); app.setPath('userData', path.join(app.getPath('appData'), 'FishAgent')); app.setAppUserModelId('XianyuAssistant.Desktop'); } catch { /* ignore */ } registerRememberedLoginIpc(); registerWindowIpc(); registerUpdaterIpc(); registerDesktopIpc(); createTray(); return boot(); });
+  app.whenReady().then(() => { if (migrateLegacyExeIfNeeded()) return; try { app.setName('咸鱼助手'); app.setPath('userData', path.join(app.getPath('appData'), 'FishAgent')); app.setAppUserModelId('XianyuAssistant.Desktop'); } catch { /* ignore */ } registerRememberedLoginIpc(); registerWindowIpc(); registerUpdaterIpc(); registerDesktopIpc(); createTray(); return boot(); });
   // Keep running in the system tray when the window is closed; quitting goes through the tray menu.
   app.on('window-all-closed', () => { /* stay alive in tray */ });
 }

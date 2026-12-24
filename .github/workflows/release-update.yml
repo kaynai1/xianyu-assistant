@@ -1,0 +1,63 @@
+name: Release update package
+
+# 打 tag（如 v1.1.4）或在 Actions 页面手动触发：
+# 构建 API/前端 -> 打包 app.asar -> 生成 updates/update.json 与更新 zip -> 提交回 main -> 创建 GitHub Release。
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build API
+        run: npm run build:api
+      - name: Build Web
+        run: npm --workspace apps/web run build
+      - name: Pack desktop shell asar
+        shell: pwsh
+        run: npx --yes @electron/asar pack desktop-shell app.asar
+      - name: Build update package and manifest
+        shell: pwsh
+        env:
+          APP_ASAR_PATH: ${{ github.workspace }}/app.asar
+          UPDATE_REPO: ${{ github.repository }}
+        run: node scripts/ci-release.mjs
+      - name: Commit manifest back to main
+        id: meta
+        shell: pwsh
+        run: |
+          $version = (Get-Content .release-version.txt -Raw).Trim()
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates/update.json updates/xianyu-assistant-update-*.zip
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(release): publish v$version update manifest [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          }
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: 咸鱼助手 v${{ steps.meta.outputs.version }}
+          body_path: .release-notes.txt
+          files: |
+            updates/update.json
+            updates/xianyu-assistant-update-*.zip
