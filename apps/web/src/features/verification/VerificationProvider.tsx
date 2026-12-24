@@ -167,15 +167,26 @@ export function VerificationProvider({ transport, baseUrl = '', accountLabels = 
 }
 
 export function VerificationAccountActions({ accountId }: { accountId: string }) {
-  const verification = useVerification(); const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const verification = useVerification(); const [busy, setBusy] = useState(false), [error, setError] = useState(''); const [guideOpen, setGuideOpen] = useState(false);
   if (!verification?.enabled) return null;
   const active = verification.sessions.find(row => row.subject.accountId === accountId && !terminal(row));
   return <><button type="button" className="btn ghost" disabled={busy} onClick={() => {
     if (active) { verification.open(active.id); return; }
     setBusy(true); setError(''); void verification.retry({ accountId }).catch(() => setError('验证发起失败，请重试。')).finally(() => setBusy(false));
-  }}>{busy ? '准备中…' : active ? '查看验证' : '重试'}</button>{error && <small role="alert">{error}</small>}</>;
+  }}>{busy ? '准备中…' : active ? '查看验证' : '重试'}</button><button type="button" className="btn ghost btn-small" data-testid="verify-guide-open" onClick={() => setGuideOpen(true)}>验证引导</button>{error && <small role="alert">{error}</small>}
+  {guideOpen && <div className="modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setGuideOpen(false); }}><div className="card modal-card verify-guide-modal" role="dialog" aria-modal="true" aria-label="安全验证引导" data-testid="verify-guide-modal">
+    <div className="modal-head"><div><p className="eyebrow">Verification Guide</p><h3>怎么完成闲鱼安全验证</h3></div><button type="button" className="icon-button" aria-label="关闭验证引导" onClick={() => setGuideOpen(false)}>×</button></div>
+    <ol className="verify-guide-steps">
+      <li><strong>保持手机闲鱼已登录同一账号</strong><span>闲鱼验证通常需要在手机闲鱼 App 里确认，请确保手机和电脑登录的是同一个闲鱼账号。</span></li>
+      <li><strong>点击「重试」发起新的验证</strong><span>系统会在内置浏览器打开安全验证页面；如果之前已经发起过，按钮会显示「查看验证」，直接点它继续即可。</span></li>
+      <li><strong>在弹出的验证画面里按提示操作</strong><span>可能是拖动滑块、点选文字或手机扫码确认，请按页面提示完成，不要关闭验证窗口。</span></li>
+      <li><strong>等待自动恢复</strong><span>验证通过后窗口会自动关闭，账号状态变为「在线」，无需重新登录；若仍提示验证，请隔 10 分钟再试，避免频繁触发风控。</span></li>
+      <li><strong>仍然失败怎么办</strong><span>可以在「账号管理」对该账号重新「授权」登录，或到设置页复制诊断信息发给开发者排查。</span></li>
+    </ol>
+    <div className="modal-actions"><Button variant="primary" type="button" onClick={() => { setGuideOpen(false); if (active) verification.open(active.id); else { setBusy(true); setError(''); void verification.retry({ accountId }).catch(() => setError('验证发起失败，请重试。')).finally(() => setBusy(false)); } }}>{active ? '查看验证' : '开始验证'}</Button><Button variant="ghost" type="button" onClick={() => setGuideOpen(false)}>我知道了</Button></div>
+  </div></div>}
+  </>;
 }
-
 export function VerificationQrPanel({ loginSessionId }: { loginSessionId: string }) {
   const verification = useVerification();
   const register = verification?.embedded;

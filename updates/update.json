@@ -1,11 +1,11 @@
 {
   "version": "1.1.4",
-  "publishedAt": "2026-12-24T10:11:33.405Z",
-  "notes": "咸鱼助手 v1.1.4 更新：\n• 旧版 FishAgent.exe 启动时自动复制并以「咸鱼助手.exe」重新打开，旧快捷方式也能平滑升级\n• 修复「真实连接」徽章被长商品标题挤成两行的问题\n• 在线聊天会话支持置顶、标签与备注，对方昵称为系统占位文案时显示买家用户 ID\n• 新增 GitHub Actions 自动发布更新包工作流（scripts/ci-release.mjs）",
+  "publishedAt": "2026-12-24T10:12:28.628Z",
+  "notes": "咸鱼助手 v1.1.4 更新：\n• 旧版 FishAgent.exe 启动时自动复制并以「咸鱼助手.exe」重新打开，旧快捷方式也能平滑升级\n• 修复「真实连接」徽章被长商品标题挤成两行的问题\n• 在线聊天会话支持置顶、标签与备注，对方昵称为系统占位文案时显示买家用户 ID\n• 新增 GitHub Actions 自动发布更新包工作流（scripts/ci-release.mjs）• 账号列表新增「验证引导」：分步说明如何完成闲鱼安全验证并可直接开始/查看验证",
   "bundle": {
     "fileName": "xianyu-assistant-update-1.1.4.zip",
-    "size": 1153102,
-    "sha256": "57a3c1e31269e79594ac3e28abe96131e03b5cc88c0ba636546e18581b35e093",
+    "size": 1153897,
+    "sha256": "6d83aa70c0205e055265ff587e6205681c759500945201a4b990ac84cf3f1f1e",
     "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.4/xianyu-assistant-update-1.1.4.zip"
   }
 }
