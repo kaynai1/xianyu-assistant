@@ -256,7 +256,8 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .desktop-titlebar { top: 0 !important; left: 252px !important; right: 0 !important; height: 54px !important; padding: 18px 26px 0 0 !important; align-items: flex-start !important; background: transparent !important; }
 .desktop-titlebar-actions { height: 32px; padding: 3px 6px !important; background: rgba(255, 255, 255, .74) !important; box-shadow: 0 4px 14px rgba(80, 90, 160, .12) !important; }
 .has-desktop-frame .desktop-body > main { padding: 52px 16px 16px 18px !important; }
-.has-desktop-frame .desktop-body > main:has(.messages-domain) { padding: 50px 12px 12px 14px !important; display: flex; flex-direction: column; overflow: hidden; }
+.has-desktop-frame .desktop-body > main:has(> div:not([hidden]) .messages-domain) { padding: 50px 12px 12px 14px !important; display: flex; flex-direction: column; overflow: hidden; }
+.has-desktop-frame .desktop-body > main > div[hidden] { display: none !important; }
 .has-desktop-frame .messages-domain { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; }
 .has-desktop-frame .messages-layout.card.panel { flex: 1 1 auto; height: auto !important; min-height: 0 !important; width: 100%; }
 .sidebar { padding: 22px 16px 16px !important; }
@@ -275,8 +276,8 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .sidebar-user-row .sidebar-user { min-width: 0; overflow: hidden; }
 .sidebar-user-row .sidebar-user > div:not(.avatar) { min-width: 0; overflow: hidden; }
 .sidebar-user-row .sidebar-user strong, .sidebar-user-row .sidebar-user span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.has-desktop-frame .desktop-body > main:has(.messages-domain) { flex-direction: column; }
-.has-desktop-frame .desktop-body > main > div:has(.messages-domain) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.has-desktop-frame .desktop-body > main:has(> div:not([hidden]) .messages-domain) { flex-direction: column; }
+.has-desktop-frame .desktop-body > main > div:not([hidden]):has(.messages-domain) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
 .update-button-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px rgba(229, 72, 77, .18); }
 
