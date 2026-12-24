@@ -6,6 +6,8 @@ import { createInitialProductPublishValues, inferProductCategory, serializeAttac
 import { ProductPublishForm } from './ProductPublishForm';
 import { useEscapeDismiss } from '../../../shared/ui/useEscapeDismiss';
 import { ProductFormStateBoundary } from './ProductFormStateBoundary';
+import { InputField } from '../../../shared/ui/InputField';
+import { addScheduledPublish } from '../scheduled-publish';
 
 export function ProductDrawer({ mode, accountId, publishAccounts, product, error, saving, onClose, onCreate, onUpdate, onPublish, previewProduct, optimizeDescription }: { mode: 'create' | 'edit'; accountId?: string; publishAccounts?: ProductPublishTargetAccount[]; product?: ProductVM | null; error: ProductMutationError | null; saving: boolean; onClose: () => void; onCreate: (values: ReturnType<typeof toDraftInput>) => Promise<boolean>; onUpdate: (productId: string, patch: ReturnType<typeof toDraftPatch>, version: number) => Promise<boolean>; onPublish: (values: ProductPublishFormValues, accountIds?: string[]) => Promise<ProductPublishAccountOutcome[]>; previewProduct: (values: Pick<ProductPublishFormValues, 'accountId' | 'title' | 'description' | 'attachments'>) => Promise<ProductPublishPreviewVM>; optimizeDescription: (input: { title: string; description: string }) => Promise<string> }) {
   const initialValues = useMemo<ProductPublishFormValues>(() => createInitialProductPublishValues(accountId, product), [accountId, product]);
@@ -18,6 +20,8 @@ export function ProductDrawer({ mode, accountId, publishAccounts, product, error
   const [previewState, setPreviewState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [extraAccountIds, setExtraAccountIds] = useState<string[]>([]);
   const [outcomes, setOutcomes] = useState<ProductPublishAccountOutcome[]>([]);
+  const [scheduleAt, setScheduleAt] = useState('');
+  const [scheduleMessage, setScheduleMessage] = useState('');
   const previewRequestId = useRef(0);
   useEscapeDismiss(!saving, () => {
     if (confirmationOpen) setConfirmationOpen(false);
@@ -136,6 +140,19 @@ export function ProductDrawer({ mode, accountId, publishAccounts, product, error
     else setQueueState('draft');
   }
 
+  async function schedulePublish() {
+    if (saving || queueState === 'publishing' || !validate(true)) return;
+    const when = new Date(scheduleAt);
+    if (!scheduleAt || Number.isNaN(when.getTime())) { setScheduleMessage('请先选择定时发布的日期和时间'); return; }
+    if (when.getTime() <= Date.now() + 60_000) { setScheduleMessage('定时发布时间需要晚于当前时间至少 1 分钟'); return; }
+    const pending = [primaryAccountId, ...selectedExtraIds].filter((id, index, list) => Boolean(id) && list.indexOf(id) === index && !succeededAccountIds.has(id));
+    if (pending.length === 0) { setScheduleMessage('没有可定时发布的账号'); return; }
+    try {
+      await addScheduledPublish({ scheduledAt: when.toISOString(), values, accountIds: pending });
+      setScheduleMessage(`已加入定时发布：${when.toLocaleString()} 将发布到 ${pending.length} 个账号（保持软件运行即可按时发布）`);
+    } catch (scheduleError) { setScheduleMessage('定时发布设置失败：' + (scheduleError instanceof Error ? scheduleError.message : '未知错误')); }
+  }
+
   async function optimizeDescriptionFromProvider() {
     setOptimizing(true);
     try {
@@ -187,7 +204,7 @@ export function ProductDrawer({ mode, accountId, publishAccounts, product, error
       </section>}
       <ProductFormStateBoundary error={error}><ProductPublishForm values={values} errors={errors} disabled={saving} optimizing={optimizing} officialPreview={officialPreview} previewState={previewState} onSpecOverrideChange={(property, option) => setValues((previous) => ({ ...previous, specOverrides: [...(previous.specOverrides ?? []).filter((item) => item.propertyId !== property.propertyId), { ...option, propertyId: property.propertyId, propertyName: property.propertyName }] }))} onChange={update} onAttachmentsChange={(attachments) => setValues((previous) => ({ ...previous, attachments }))} onOptimize={() => { void optimizeDescriptionFromProvider(); }} /></ProductFormStateBoundary>
     </div>
-    <footer className="product-publish-footer"><div className="product-publish-footer-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6Z" /><path d="M12 8v4m0 3h.01" /></svg><span>发布后会立即同步到闲鱼，建议先检查图片、价格、描述与物流模式。</span></div><div className="product-publish-footer-actions"><button className="btn ghost" type="button" onClick={() => void saveDraft(true)} disabled={saving}>{saving ? '保存中…' : '保存草稿'}</button><button className="btn primary" type="button" onClick={() => { if (validate(true)) setConfirmationOpen(true); }} disabled={saving || queueState === 'publishing'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>{publishButtonLabel}</button></div></footer>
+    <footer className="product-publish-footer"><div className="product-publish-footer-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6Z" /><path d="M12 8v4m0 3h.01" /></svg><span>发布后会立即同步到闲鱼，建议先检查图片、价格、描述与物流模式。</span></div><div className="product-publish-footer-actions"><div className="product-publish-schedule"><InputField type="datetime-local" label="定时发布" value={scheduleAt} onChange={(event) => setScheduleAt(event.target.value)} aria-label="定时发布时间" /><button className="btn ghost" type="button" data-testid="schedule-publish" onClick={() => void schedulePublish()} disabled={saving || queueState === 'publishing'}>定时发布</button>{scheduleMessage && <strong className="product-schedule-msg" role="status" data-testid="schedule-message">{scheduleMessage}</strong>}</div><button className="btn ghost" type="button" onClick={() => void saveDraft(true)} disabled={saving}>{saving ? '保存中…' : '保存草稿'}</button><button className="btn primary" type="button" onClick={() => { if (validate(true)) setConfirmationOpen(true); }} disabled={saving || queueState === 'publishing'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>{publishButtonLabel}</button></div></footer>
     {outcomes.length > 0 && <div className="product-publish-results" role="status" aria-label="发布结果">
       <h3>发布结果</h3>
       <ul>

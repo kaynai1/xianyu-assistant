@@ -36,6 +36,7 @@ import { Logo } from '../shared/ui/Logo';
 import { logoAssetPath, resolveLogoVariant } from '../shared/ui/brand';
 import { DesktopTitleBar } from './DesktopTitleBar';
 import { MessageNotifier } from './MessageNotifier';
+import { ScheduledPublisher } from './ScheduledPublisher';
 import { desktopBridge } from '../shared/desktop-bridge';
 import { UpdateCenter } from './UpdateCenter';
 import { AccountVerificationProvider } from './VerificationBridge';
@@ -229,6 +230,7 @@ export function AuthenticatedShell({ admin, onLogout = async () => undefined, lo
         </div>
       </div>
       <MessageNotifier />
+      <ScheduledPublisher api={productsApi} />
     </div>
   );
 }

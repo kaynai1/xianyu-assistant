@@ -22,7 +22,9 @@ describe('common controls migration guardrails', () => {
   it('keeps the MessagesPage online composer as a page-specific textarea', () => {
     const messagesPage = source('features/messages/components/MessagesPage.tsx');
     expect(messagesPage).toContain('messages-composer-input');
-    expect(messagesPage).not.toContain('TextAreaField');
+    expect(messagesPage).toContain('messages-composer-input');
+    // Dialog textareas (quick replies, broadcast, tags/notes) use the shared TextAreaField; only the composer stays page-specific.
+    expect(messagesPage).toContain('TextAreaField');
   });
 
   it('uses PlaceholderCell only for explicit ProductTable empty values', () => {
