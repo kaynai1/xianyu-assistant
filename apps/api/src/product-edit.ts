@@ -188,6 +188,9 @@ export class ProductEditService {
 
   /** Locate the same product on another account by matching the original title. */
   private async findSameProduct(adminId: string, accountId: string, primary: ProductRecord): Promise<{ found: true; product: ProductRecord } | { found: false; message: string }> {
+    // A manual same-product group takes precedence over title matching.
+    const grouped = await this.store.findGroupedProductForAccount(adminId, primary.id, accountId);
+    if (grouped) return { found: true, product: grouped };
     const products: ProductRecord[] = [];
     let page = 1;
     for (;;) {

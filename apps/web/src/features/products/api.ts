@@ -27,6 +27,27 @@ export interface ProductsApi {
   editProduct(input: ProductEditRequest, options?: { idempotencyKey?: string }): Promise<ProductEditResultVM>;
   prepareEdit(input: { accountId: string; productId: string }, options?: { idempotencyKey?: string }): Promise<ProductEditSourceVM>;
   republishProduct(input: ProductEditRequest, options?: { idempotencyKey?: string }): Promise<ProductRepublishResultVM>;
+  polishProducts(input: ProductLifecycleRequest, options?: { idempotencyKey?: string }): Promise<ProductLifecycleResultVM>;
+  listProductGroups(): Promise<ProductGroupVM[]>;
+  createProductGroup(input: { name: string; productIds: string[] }, options?: { idempotencyKey?: string }): Promise<ProductGroupVM>;
+  deleteProductGroup(groupId: string, options?: { idempotencyKey?: string }): Promise<void>;
+}
+
+export interface ProductGroupItemVM {
+  productId: string;
+  accountId: string;
+  title: string;
+  status: ProductStatus;
+  externalProductRef?: string;
+  priceMinor?: number;
+}
+
+export interface ProductGroupVM {
+  id: string;
+  name: string;
+  items: ProductGroupItemVM[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ProductRepublishItemResultVM {
@@ -615,9 +636,27 @@ export function createProductsApi(transport: ProductsApiTransport): ProductsApi 
       }, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-edit') } });
       return unwrapEnvelope(payload);
     },
+    async listProductGroups() {
+      const payload = await transport.get<{ items: ProductGroupVM[] } | ApiEnvelope<{ items: ProductGroupVM[] }>>('/api/v1/product-groups');
+      return unwrapEnvelope(payload).items ?? [];
+    },
+    async createProductGroup(input, options = {}) {
+      const post = requireTransportMethod(transport, 'post');
+      const payload = await post<{ group: ProductGroupVM } | ApiEnvelope<{ group: ProductGroupVM }>>('/api/v1/product-groups', { name: input.name, productIds: input.productIds }, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-group-create') } });
+      return unwrapEnvelope(payload).group;
+    },
+    async deleteProductGroup(groupId, options = {}) {
+      const post = requireTransportMethod(transport, 'post');
+      await post(`/api/v1/product-groups/${encodeURIComponent(groupId)}/delete`, {}, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-group-delete') } });
+    },
     async prepareEdit(input, options = {}) {
       const post = requireTransportMethod(transport, 'post');
       const payload = await post<ProductEditSourceVM | ApiEnvelope<ProductEditSourceVM>>('/api/v1/products/edit/prepare', { accountId: input.accountId, productId: input.productId }, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-edit-prepare') } });
+      return unwrapEnvelope(payload);
+    },
+    async polishProducts(input, options = {}) {
+      const post = requireTransportMethod(transport, 'post');
+      const payload = await post<ProductLifecycleResultVM | ApiEnvelope<ProductLifecycleResultVM>>('/api/v1/products/polish', { accountId: input.accountId, productIds: input.productIds }, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-polish') } });
       return unwrapEnvelope(payload);
     },
     async republishProduct(input, options = {}) {
@@ -820,11 +859,15 @@ export function createMockProductsApi(seed: ProductVM[] = [
       });
       return { results };
     },
+    async listProductGroups() { return []; },
+    async createProductGroup(input) { return { id: `group-${Date.now()}`, name: input.name, items: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; },
+    async deleteProductGroup() { /* mock no-op */ },
     async prepareEdit(input) {
       const target = seed.find((item) => item.id === input.productId);
       if (!target) throw new Error('商品不存在');
       return { accountId: input.accountId, productId: target.id, itemId: target.externalProductRef ?? '', title: target.title, description: target.description ?? '', priceMinor: target.priceMinor ?? 0, editable: true };
     },
+    async polishProducts(input) { return { results: input.productIds.map((productId) => ({ productId, ok: true })) }; },
     async republishProduct(input) {
       const target = seed.find((item) => item.id === input.productId);
       if (!target) return { results: [{ accountId: input.accountId, productId: input.productId, itemId: '', title: input.title, ok: false, message: '商品不存在' }] };

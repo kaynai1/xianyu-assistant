@@ -1299,6 +1299,96 @@ export class PostgresStore implements Store {
     } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
   }
 
+  async listProductGroups(adminId: string): Promise<Array<import('./domain.js').ProductGroupRecord>> {
+    const groups = await this.pool.query('select id, name, created_at, updated_at from products.product_groups where admin_id=$1 order by updated_at desc', [adminId]);
+    const items = await this.pool.query(`select gi.group_id, gi.product_id, gi.created_at, p.account_id, p.title, p.status, p.external_product_ref, p.price_minor
+      from products.product_group_items gi
+      join products.product_groups g on g.id=gi.group_id and g.admin_id=$1
+      join products.products p on p.id=gi.product_id
+      order by gi.created_at asc`, [adminId]);
+    const byGroup = new Map<string, Array<import('./domain.js').ProductGroupItemRecord>>();
+    for (const row of items.rows) {
+      const list = byGroup.get(String(row.group_id)) ?? [];
+      list.push({ productId: String(row.product_id), accountId: String(row.account_id), title: String(row.title), status: String(row.status) as import('./domain.js').ProductStatus, ...(row.external_product_ref ? { externalProductRef: String(row.external_product_ref) } : {}), ...(row.price_minor !== null && row.price_minor !== undefined ? { priceMinor: Number(row.price_minor) } : {}) });
+      byGroup.set(String(row.group_id), list);
+    }
+    return groups.rows.map((row) => ({ id: String(row.id), name: String(row.name), items: byGroup.get(String(row.id)) ?? [], createdAt: dateIso(row.created_at), updatedAt: dateIso(row.updated_at) }));
+  }
+  async createProductGroup(input: { adminId: string; name: string; productIds: string[] }): Promise<import('./domain.js').ProductGroupRecord> {
+    const id = createId();
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      await client.query('insert into products.product_groups (id, admin_id, name) values ($1, $2, $3)', [id, input.adminId, input.name]);
+      if (input.productIds.length > 0) {
+        await client.query(`insert into products.product_group_items (group_id, product_id)
+          select $1, p.id from products.products p
+          where p.id = any($2::uuid[]) and exists (select 1 from auth.account_scopes s where s.account_id=p.account_id and s.admin_id=$3 and s.status='active' and (s.expires_at is null or s.expires_at>now()))
+          on conflict do nothing`, [id, input.productIds, input.adminId]);
+      }
+      await client.query('commit');
+    } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
+    const groups = await this.listProductGroups(input.adminId);
+    return groups.find((group) => group.id === id)!;
+  }
+  async updateProductGroup(input: { adminId: string; groupId: string; name?: string; productIds?: string[] }): Promise<import('./domain.js').ProductGroupRecord | undefined> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      const owned = await client.query('select id from products.product_groups where id=$1 and admin_id=$2 for update', [input.groupId, input.adminId]);
+      if (!owned.rows[0]) { await client.query('rollback'); return undefined; }
+      if (input.name !== undefined) await client.query('update products.product_groups set name=$2, updated_at=now() where id=$1', [input.groupId, input.name]);
+      else await client.query('update products.product_groups set updated_at=now() where id=$1', [input.groupId]);
+      if (input.productIds !== undefined) {
+        await client.query('delete from products.product_group_items where group_id=$1', [input.groupId]);
+        if (input.productIds.length > 0) {
+          await client.query(`insert into products.product_group_items (group_id, product_id)
+            select $1, p.id from products.products p
+            where p.id = any($2::uuid[]) and exists (select 1 from auth.account_scopes s where s.account_id=p.account_id and s.admin_id=$3 and s.status='active' and (s.expires_at is null or s.expires_at>now()))
+            on conflict do nothing`, [input.groupId, input.productIds, input.adminId]);
+        }
+      }
+      await client.query('commit');
+    } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
+    const groups = await this.listProductGroups(input.adminId);
+    return groups.find((group) => group.id === input.groupId);
+  }
+  async deleteProductGroup(input: { adminId: string; groupId: string }): Promise<boolean> {
+    const result = await this.pool.query('delete from products.product_groups where id=$1 and admin_id=$2', [input.groupId, input.adminId]);
+    return (result.rowCount ?? 0) > 0;
+  }
+  async findGroupedProductForAccount(adminId: string, productId: string, targetAccountId: string): Promise<import('./domain.js').ProductRecord | undefined> {
+    const result = await this.pool.query(`select p.id from products.product_groups g
+      join products.product_group_items primary_item on primary_item.group_id=g.id and primary_item.product_id=$2
+      join products.product_group_items gi on gi.group_id=g.id
+      join products.products p on p.id=gi.product_id
+      where g.admin_id=$1 and p.account_id=$3 and p.status='published' and coalesce(p.external_product_ref,'')<>''
+      order by gi.created_at asc limit 1`, [adminId, productId, targetAccountId]);
+    if (!result.rows[0]) return undefined;
+    return this.getProduct(adminId, String(result.rows[0].id));
+  }
+  async getAutoPolishConfig(): Promise<import('./domain.js').AutoPolishConfigRecord | undefined> {
+    const result = await this.pool.query('select * from products.auto_polish_config where id=1');
+    const row = result.rows[0];
+    if (!row) return undefined;
+    const lastRunAt = iso(row.last_run_at);
+    return {
+      enabled: row.enabled === true,
+      timeOfDay: String(row.time_of_day ?? '09:00'),
+      accountIds: Array.isArray(row.account_ids) ? row.account_ids.map((value: unknown) => String(value)) : [],
+      lastRunDate: row.last_run_date ? String(row.last_run_date) : undefined,
+      lastRunAt,
+      lastResult: row.last_result && typeof row.last_result === 'object' ? row.last_result as import('./domain.js').AutoPolishRunRecord : undefined,
+      updatedAt: iso(row.updated_at) ?? new Date().toISOString(),
+    };
+  }
+  async saveAutoPolishConfig(input: { enabled: boolean; timeOfDay: string; accountIds: string[]; lastRunDate?: string | null }): Promise<import('./domain.js').AutoPolishConfigRecord> {
+    await this.pool.query("insert into products.auto_polish_config (id,enabled,time_of_day,account_ids,last_run_date,updated_at) values (1,$1,$2,$3::jsonb,$4,now()) on conflict (id) do update set enabled=excluded.enabled, time_of_day=excluded.time_of_day, account_ids=excluded.account_ids, last_run_date=excluded.last_run_date, updated_at=now()", [input.enabled, input.timeOfDay, JSON.stringify(input.accountIds), input.lastRunDate ?? null]);
+    return (await this.getAutoPolishConfig())!;
+  }
+  async recordAutoPolishRun(input: { date: string; at: string; result: import('./domain.js').AutoPolishRunRecord }): Promise<void> {
+    await this.pool.query('update products.auto_polish_config set last_run_date=$1, last_run_at=$2, last_result=$3::jsonb, updated_at=now() where id=1', [input.date, input.at, JSON.stringify(input.result)]);
+  }
   async upsertExternalProduct(input: { adminId: string; accountId: string; item: XianyuProductItem; syncedAt: string }): Promise<ProductUpsertResult> {
     if (!(await this.hasAccountScope(input.adminId, input.accountId))) throw new Error('ACCOUNT_SCOPE_FORBIDDEN');
     const knownRefs = [...new Set([input.item.externalProductRef, ...(input.item.externalProductRefs ?? [])]

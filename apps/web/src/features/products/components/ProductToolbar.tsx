@@ -14,7 +14,7 @@ const statuses: Array<{ value: ProductStatus | 'all'; label: string }> = [
   { value: 'archived', label: '已归档' },
 ];
 
-export function ProductToolbar({ currentAccount, accounts = [], accountScope, contextLoading, contextError, contextMissing, filters, phase, syncing, selectedCount = 0, onKeywordChange, onStatusChange, onRefresh, onSync, onCreate, onChooseAccount, onBatchConfigure, onAccountScopeChange }: {
+export function ProductToolbar({ currentAccount, accounts = [], accountScope, contextLoading, contextError, contextMissing, filters, phase, syncing, selectedCount = 0, onKeywordChange, onStatusChange, onRefresh, onSync, onCreate, onChooseAccount, onBatchConfigure, onAccountScopeChange, onOpenGroups }: {
   currentAccount?: AccountVM;
   accounts?: AccountVM[];
   accountScope?: string;
@@ -33,6 +33,7 @@ export function ProductToolbar({ currentAccount, accounts = [], accountScope, co
   onChooseAccount: () => void;
   onBatchConfigure?: () => void;
   onAccountScopeChange?: (value: string) => void;
+  onOpenGroups?: () => void;
 }) {
   const actionDisabled = contextLoading || contextMissing;
   const scopeAccount = accountScope && accountScope !== '__all__' ? accounts.find((account) => account.id === accountScope) : undefined;
@@ -48,6 +49,7 @@ export function ProductToolbar({ currentAccount, accounts = [], accountScope, co
       <SearchField className="products-search" aria-label="搜索商品" value={filters.keyword ?? ''} onChange={(event) => onKeywordChange(event.target.value)} onClear={() => onKeywordChange('')} clearable placeholder="搜索商品名称或外部编号" />
       {onAccountScopeChange && <SelectField aria-label="显示账号" className="products-account-filter-select" value={accountScope ?? currentAccount?.id ?? '__all__'} onChange={(event) => onAccountScopeChange(event.target.value)} options={[{ value: '__all__', label: '全部账号' }, ...accounts.filter((account) => account.enabled !== false && account.status !== 'disabled').map((account) => ({ value: account.id, label: account.displayName || account.sellerRef || account.id }))]} />}
       <SelectField aria-label="商品状态" className="products-status-select" value={filters.status ?? 'all'} onChange={(event) => onStatusChange(event.target.value as ProductStatus | 'all')} options={statuses} />
+      {onOpenGroups && <Button variant="ghost" type="button" data-testid="product-groups" onClick={onOpenGroups} disabled={actionDisabled}>同款分组</Button>}
       {onBatchConfigure && <Button variant="ghost" className="products-batch-button" type="button" data-testid="batch-automation" onClick={onBatchConfigure} disabled={actionDisabled || selectedCount === 0}>批量配置自动化{selectedCount > 0 ? ` ${selectedCount}件` : ''}</Button>}
       <Button variant="ghost" type="button" data-testid="refresh-products" onClick={onRefresh} disabled={phase === 'loading' || actionDisabled}>刷新</Button>
       <Button variant="ghost" type="button" data-testid="sync-products" onClick={onSync} disabled={syncing || actionDisabled}>{syncing ? '同步中…' : '同步闲鱼'}</Button>

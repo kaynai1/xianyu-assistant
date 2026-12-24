@@ -174,6 +174,50 @@ export interface ProductRecord {
   assets?: ProductAssetRecord[];
 }
 
+export interface ProductGroupItemRecord {
+  productId: string;
+  accountId: string;
+  title: string;
+  status: ProductStatus;
+  externalProductRef?: string;
+  priceMinor?: number;
+}
+
+export interface ProductGroupRecord {
+  id: string;
+  name: string;
+  items: ProductGroupItemRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AutoPolishRunAccount {
+  accountId: string;
+  accountName?: string;
+  total: number;
+  ok: number;
+  failed: number;
+  message?: string;
+}
+
+export interface AutoPolishRunRecord {
+  date: string;
+  at: string;
+  totalOk: number;
+  totalFailed: number;
+  accounts: AutoPolishRunAccount[];
+}
+
+export interface AutoPolishConfigRecord {
+  enabled: boolean;
+  timeOfDay: string;
+  accountIds: string[];
+  lastRunDate?: string;
+  lastRunAt?: string;
+  lastResult?: AutoPolishRunRecord;
+  updatedAt: string;
+}
+
 export interface XianyuProductItem {
   externalProductRef: string;
   /** All stable item id candidates seen in the list card. */
@@ -1649,6 +1693,15 @@ export interface Store {
   setProductStatus(input: { adminId: string; productId: string; status: ProductRecord['status'] }): Promise<ProductRecord | undefined>;
   /** Removes the local product record and its dependent rows after the listing was deleted on Xianyu. */
   deleteProductRecord(input: { adminId: string; productId: string }): Promise<boolean>;
+  listProductGroups(adminId: string): Promise<ProductGroupRecord[]>;
+  createProductGroup(input: { adminId: string; name: string; productIds: string[] }): Promise<ProductGroupRecord>;
+  updateProductGroup(input: { adminId: string; groupId: string; name?: string; productIds?: string[] }): Promise<ProductGroupRecord | undefined>;
+  deleteProductGroup(input: { adminId: string; groupId: string }): Promise<boolean>;
+  getAutoPolishConfig(): Promise<AutoPolishConfigRecord | undefined>;
+  saveAutoPolishConfig(input: { enabled: boolean; timeOfDay: string; accountIds: string[]; lastRunDate?: string | null }): Promise<AutoPolishConfigRecord>;
+  recordAutoPolishRun(input: { date: string; at: string; result: AutoPolishRunRecord }): Promise<void>;
+  /** Product in the same manual "same product" group on another account (published with an external ref). */
+  findGroupedProductForAccount(adminId: string, productId: string, targetAccountId: string): Promise<ProductRecord | undefined>;
   upsertExternalProduct(input: { adminId: string; accountId: string; item: XianyuProductItem; syncedAt: string }): Promise<ProductUpsertResult>;
   resetXianyuListRanks(adminId: string, accountId: string): Promise<void>;
   listCouponBatches(adminId: string, query: CouponBatchListQuery): Promise<CouponBatchListResult>;

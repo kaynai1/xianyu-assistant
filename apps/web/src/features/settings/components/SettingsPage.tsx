@@ -17,6 +17,7 @@ import type { ProviderModelsVM } from '../model-provider-api';
 import { Button } from '../../../shared/ui/Button';
 import { InputField } from '../../../shared/ui/InputField';
 import { InvitePanel } from './InvitePanel';
+import { DesktopPreferences } from '../../../app/DesktopPreferences';
 import './settings.css';
 
 type TabKey = 'autoReply' | 'model' | 'proxy' | 'invites';
@@ -101,6 +102,7 @@ export function SettingsPage({ adminRole, inviteApi, api: providedApi, agentApi:
                   : <OpenAISettingsPanel key={currentAccountId ?? ''} accountId={currentAccountId ?? ''} accountName={selectedAccount?.displayName} api={openaiApi} modelApi={modelApi} accountsLoading={accountsLoading} accountsError={accountsError} />}
         </div>
       </div>
+      <DesktopPreferences />
       {editor && <CredentialEditor mode={editor} accountId={currentAccountId ?? ''} credential={selectedCredential} onClose={() => { setEditor(null); setSelectedCredential(undefined); }} onCreate={controller.create} onUpdate={controller.update} onRotate={controller.rotate} />}
       <nav className="settings-mobile-bottom" aria-label="移动端设置导航">{tabs.filter((tab) => tab.id !== 'invites' || adminRole === 'admin').slice(0, 4).map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? 'active' : ''} aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => setActiveTab(tab.id)}><SettingsTabIcon tab={tab.id} /><small>{tab.mobileLabel}</small></button>)}</nav>
     </section>

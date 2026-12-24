@@ -17,11 +17,28 @@ export function UpdateCenter() {
   const [progress, setProgress] = useState<UpdateProgress | null>(null);
   const [error, setError] = useState('');
   const [currentVersion, setCurrentVersion] = useState('');
+  const [hasUpdate, setHasUpdate] = useState(false);
 
   useEffect(() => {
     if (!bridge?.getAppVersion) return;
     void bridge.getAppVersion().then((result) => setCurrentVersion(result.version)).catch(() => undefined);
   }, [bridge]);
+
+  useEffect(() => {
+    if (!bridge?.checkForUpdates) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void bridge.checkForUpdates!().then((result) => { if (!cancelled && result.ok && result.hasUpdate) { setHasUpdate(true); if (result.currentVersion) setCurrentVersion(result.currentVersion); } }).catch(() => undefined);
+    }, 2500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [bridge]);
+
+  useEffect(() => {
+    const handler = () => openDialog();
+    window.addEventListener('xianyu-open-update', handler);
+    return () => window.removeEventListener('xianyu-open-update', handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!bridge?.subscribeUpdateProgress) return;
@@ -40,6 +57,7 @@ export function UpdateCenter() {
       if (!result.ok) { setError(result.error || '检查更新失败'); setPhase('error'); return; }
       setInfo(result);
       if (result.currentVersion) setCurrentVersion(result.currentVersion);
+      setHasUpdate(Boolean(result.hasUpdate));
       setPhase('result');
     } catch (e) {
       setError(e instanceof Error ? e.message : '检查更新失败');
@@ -91,6 +109,7 @@ export function UpdateCenter() {
     <button type="button" className="sidebar-update-button" data-testid="check-update-button" title="检测更新，从国内加速线路下载新版本" onClick={openDialog}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8" /><circle cx="12" cy="12" r="3.2" /></svg>
       <span>检测更新</span>
+      {hasUpdate && <i className="update-button-dot" title="有新版本可用" />}
       {currentVersion ? <small>v{currentVersion}</small> : null}
     </button>
     {open && <div className="update-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>

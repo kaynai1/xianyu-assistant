@@ -15,6 +15,7 @@ import { MessageTimeline } from './MessageTimeline';
 import { ConversationListSkeleton, TimelineSkeleton } from './MessagesSkeletons';
 import { SearchField } from '../../../shared/ui/SearchField';
 import { SelectField } from '../../../shared/ui/SelectField';
+import { InputField } from '../../../shared/ui/InputField';
 import './messages.css';
 
 export function readConversationIdFromLocation(): string | undefined {
@@ -35,6 +36,14 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [roleFilter, setRoleFilter] = useState<'all' | ConversationTradeRole>('all');
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickInput, setQuickInput] = useState('');
+  const [quickReplies, setQuickReplies] = useState<string[]>(() => {
+    try { const raw = window.localStorage.getItem('xianyu.quickReplies.v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []; } catch { return []; }
+  });
+  function updateQuickReplies(next: string[]) { setQuickReplies(next); try { window.localStorage.setItem('xianyu.quickReplies.v1', JSON.stringify(next)); } catch { /* ignore */ } }
+  function addQuickReply() { const text = quickInput.trim(); if (!text) return; updateQuickReplies([...new Set([...quickReplies, text])]); setQuickInput(''); }
+  function insertQuickReply(text: string) { setDraft((previous) => previous ? previous + text : text); setQuickOpen(false); textareaRef.current?.focus(); }
   const [pendingImages, setPendingImages] = useState<PendingImageAttachment[]>([]);
   const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<string | null>(null);
   const [chatImagePreviewUrl, setChatImagePreviewUrl] = useState<string | null>(null);
@@ -253,7 +262,8 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
                 <div className="messages-composer-assist-row">
                   <div ref={composerToolsRef} className="messages-composer-tools">
                     <button className="messages-tool-button" type="button" aria-label="添加图片附件" onClick={() => { setEmojiOpen(false); imageInputRef.current?.click(); }}>+</button>
-                    <button className="messages-tool-button messages-emoji-button" type="button" aria-label="插入闲鱼表情" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((open) => !open)}>☺</button>
+                    <button className="messages-tool-button messages-emoji-button" type="button" aria-label="插入闲鱼表情" aria-expanded={emojiOpen} onClick={() => { setQuickOpen(false); setEmojiOpen((open) => !open); }}>☺</button>
+                    <button className="messages-tool-button messages-quick-button" type="button" aria-label="快捷话术" title="快捷话术" aria-expanded={quickOpen} onClick={() => { setEmojiOpen(false); setQuickOpen((open) => !open); }}>话术</button>
                     <span className="messages-ai-assist-label">
                       {activeConversation?.tradeRole === 'buyer'
                         ? '买方会话 · 已拦截卖家自动回复'
@@ -267,6 +277,20 @@ export function MessagesPage({ api: providedApi, active = true }: { api?: Messag
                     </span>}
                     <input ref={imageInputRef} className="messages-file-input" type="file" accept="image/*" multiple onChange={(event) => { addImageFiles(Array.from(event.target.files ?? [])); event.currentTarget.value = ''; }} />
                     {emojiOpen && <div className="messages-emoji-picker" role="dialog" aria-label="闲鱼表情选择器">{xianyuEmojis.map(([name, url], index) => <button key={`${name}-${index}`} type="button" aria-label={`插入${name}`} title={name} onClick={() => insertEmoji(name)}><img src={emojiURL(url)} alt={name} /></button>)}</div>}
+                    {quickOpen && <div className="messages-quick-panel" role="dialog" aria-label="快捷话术">
+                      <div className="messages-quick-head"><strong>快捷话术</strong><span>点击插入输入框，本机保存</span></div>
+                      <div className="messages-quick-list">
+                        {quickReplies.length === 0 && <span className="messages-quick-empty">还没有话术，在下方输入常用回复后点「添加」。</span>}
+                        {quickReplies.map((text, index) => <div className="messages-quick-item" key={text}>
+                          <button type="button" className="messages-quick-use" onClick={() => insertQuickReply(text)}>{text}</button>
+                          <button type="button" className="messages-quick-del" aria-label="删除话术" onClick={() => updateQuickReplies(quickReplies.filter((_, i) => i !== index))}>×</button>
+                        </div>)}
+                      </div>
+                      <div className="messages-quick-add">
+                        <InputField type="text" value={quickInput} onChange={(event) => setQuickInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addQuickReply(); } }} placeholder="输入常用话术，例如：在的，请问需要哪款？" aria-label="新增话术" />
+                        <button type="button" className="btn primary" onClick={addQuickReply} disabled={!quickInput.trim()}>添加</button>
+                      </div>
+                    </div>}
                   </div>
                 </div>
                 <div className="messages-composer-editor">

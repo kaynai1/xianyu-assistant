@@ -41,6 +41,28 @@ export interface UpdateProgress {
   route?: string;
 }
 
+export interface DesktopInfo {
+  version: string;
+  dataDir?: string;
+  autoLaunch?: boolean;
+}
+
+export interface BackupResult {
+  ok: boolean;
+  path?: string;
+  size?: number;
+  message?: string;
+  canceled?: boolean;
+  started?: boolean;
+}
+
+export interface UpdateConfigInfo {
+  repo: string;
+  branch: string;
+  mirrors: string[];
+  configured?: boolean;
+}
+
 /** API exposed by the 咸鱼助手 Electron preload script (window.fishagentDesktop). */
 export interface FishAgentDesktopBridge {
   loadRememberedLogin?: () => Promise<RememberedLoginPayload | null>;
@@ -50,12 +72,23 @@ export interface FishAgentDesktopBridge {
   toggleMaximizeWindow?: () => void;
   closeWindow?: () => void;
   focusWindow?: () => void;
-  showNotification?: (payload: { title: string; body: string }) => Promise<boolean>;
+  showNotification?: (payload: { title: string; body: string; conversationId?: string; silent?: boolean }) => Promise<boolean>;
+  subscribeNotificationClick?: (callback: ((payload: { conversationId?: string }) => void) | null) => void;
   checkForUpdates?: () => Promise<UpdateCheckResult>;
   downloadUpdate?: () => Promise<UpdateDownloadResult>;
   installUpdate?: () => Promise<UpdateInstallResult>;
-  getAppVersion?: () => Promise<{ version: string }>;
+  getAppVersion?: () => Promise<{ version: string; name?: string }>;
   subscribeUpdateProgress?: (callback: ((progress: UpdateProgress) => void) | null) => void;
+  getDesktopInfo?: () => Promise<DesktopInfo>;
+  setAutoLaunch?: (enabled: boolean) => Promise<{ ok: boolean; message?: string }>;
+  backupData?: () => Promise<BackupResult>;
+  restoreData?: () => Promise<BackupResult>;
+  getDiagnostics?: () => Promise<string>;
+  getLogs?: (name: string) => Promise<{ name: string; text: string }>;
+  copyText?: (text: string) => Promise<boolean>;
+  getUpdateConfig?: () => Promise<UpdateConfigInfo>;
+  setUpdateConfig?: (config: { repo?: string; branch?: string; mirrors?: string[] }) => Promise<{ ok: boolean; message?: string }>;
+  setTrayStatus?: (payload: { unread?: number }) => void;
 }
 
 declare global {

@@ -1,7 +1,7 @@
 // FishAgent portable Windows desktop shell.
 // Starts bundled PostgreSQL, Redis, local S3/gateway (Go), API and Worker, then shows the console window.
-const { app, BrowserWindow, dialog, shell, Menu, ipcMain, safeStorage, Tray, Notification, nativeImage } = require('electron');
-const { spawn, execFile } = require('node:child_process');
+const { app, BrowserWindow, dialog, shell, Menu, ipcMain, safeStorage, Tray, Notification, nativeImage, clipboard } = require('electron');
+const { spawn, execFile, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
@@ -355,8 +355,8 @@ function registerWindowIpc() {
       try { app.setName('咸鱼助手'); } catch { /* ignore */ }
       const title = String(payload && payload.title ? payload.title : '咸鱼助手').slice(0, 80);
       const body = String(payload && payload.body ? payload.body : '').slice(0, 240);
-      const notification = new Notification({ title, body, icon: appIconPath(), silent: false });
-      notification.on('click', () => showMainWindow());
+      const notification = new Notification({ title, body, icon: appIconPath(), silent: Boolean(payload && payload.silent) });
+      notification.on('click', () => { showMainWindow(); try { if (mainWindow) mainWindow.webContents.send('fishagent:notify-clicked', { conversationId: payload && payload.conversationId ? String(payload.conversationId) : undefined }); } catch { /* ignore */ } });
       notification.show();
       return true;
     } catch (error) {
@@ -541,10 +541,98 @@ function registerUpdaterIpc() {
   ipcMain.handle('fishagent:updater:version', () => ({ version: APP_VERSION, name: app.getName() }));
 }
 
+// ── Desktop preferences, backup/restore, diagnostics ──
+function desktopSettingsFile() { return path.join(dataDir, 'desktop-settings.json'); }
+function readDesktopSettings() { try { return JSON.parse(fs.readFileSync(desktopSettingsFile(), 'utf8')) || {}; } catch { return {}; } }
+function windowStateFile() { return path.join(dataDir, 'window-state.json'); }
+function loadWindowState() { try { const value = JSON.parse(fs.readFileSync(windowStateFile(), 'utf8')); if (value && Number.isFinite(value.width) && Number.isFinite(value.height) && value.width >= 800 && value.height >= 600) return value; } catch { /* ignore */ } return null; }
+function saveWindowState() { if (!mainWindow || mainWindow.isDestroyed()) return; try { const bounds = mainWindow.getNormalBounds(); fs.writeFileSync(windowStateFile(), JSON.stringify({ width: bounds.width, height: bounds.height, x: bounds.x, y: bounds.y, maximized: mainWindow.isMaximized() })); } catch { /* ignore */ } }
+function tailLogFile(name, lines = 120) { try { const text = fs.readFileSync(path.join(logsDir, name + '.log'), 'utf8'); return text.split(/\r?\n/).slice(-lines).join('\n'); } catch { return ''; } }
+function rawUpdateConfig() { try { return JSON.parse(fs.readFileSync(path.join(dataDir, 'update-config.json'), 'utf8')) || {}; } catch { return {}; } }
+function backupData() {
+  try {
+    const backupsDir = path.join(dataDir, 'backups');
+    fs.mkdirSync(backupsDir, { recursive: true });
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const zipPath = path.join(backupsDir, `咸鱼助手备份-${stamp}.zip`);
+    const stage = fs.mkdtempSync(path.join(dataDir, '.backup-stage-'));
+    try {
+      const sqlPath = path.join(stage, 'db.sql');
+      const dump = spawnSync(path.join(runtimeDir, 'pgsql', 'bin', 'pg_dump.exe'), ['-h', '127.0.0.1', '-p', String(PORTS.pg), '-U', PG_USER, '-d', PG_DB, '--no-owner', '--no-privileges', '-f', sqlPath], { windowsHide: true, timeout: 120000, encoding: 'utf8' });
+      if (dump.status !== 0) throw new Error('pg_dump 失败: ' + String(dump.stderr || dump.status).slice(0, 200));
+      for (const name of ['secret.key', 'remembered-login.json']) { const src = path.join(dataDir, name); if (fs.existsSync(src)) fs.copyFileSync(src, path.join(stage, name)); }
+      for (const dir of ['runtime-config', 'objects']) { const src = path.join(dataDir, dir); if (fs.existsSync(src)) fs.cpSync(src, path.join(stage, dir), { recursive: true }); }
+      const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+      const pack = spawnSync(tar, ['-a', '-c', '-f', zipPath, '-C', stage, '.'], { windowsHide: true, timeout: 120000 });
+      if (pack.status !== 0) throw new Error('打包失败: ' + String(pack.stderr || pack.status).slice(0, 200));
+    } finally { try { fs.rmSync(stage, { recursive: true, force: true }); } catch { /* ignore */ } }
+    const size = fs.statSync(zipPath).size;
+    log('desktop', `backup ok ${zipPath} ${size}\n`);
+    return { ok: true, path: zipPath, size };
+  } catch (error) { log('desktop', `backup failed ${error && error.stack || error}\n`); return { ok: false, message: error && error.message || String(error) }; }
+}
+function restoreData() {
+  try {
+    const files = dialog.showOpenDialogSync(mainWindow, { title: '选择咸鱼助手备份文件', properties: ['openFile'], filters: [{ name: '咸鱼助手备份', extensions: ['zip'] }] });
+    if (!files || !files[0]) return { ok: false, canceled: true };
+    const scriptPath = path.join(runtimeDir, 'updater', 'restore-backup.mjs');
+    const nodeExe = path.join(runtimeDir, 'node', 'node.exe');
+    if (!fs.existsSync(scriptPath)) return { ok: false, message: '缺少恢复脚本 restore-backup.mjs' };
+    const child = spawn(nodeExe, [scriptPath, String(process.pid), files[0], path.dirname(process.execPath), process.resourcesPath, runtimeDir, process.execPath], { detached: true, stdio: 'ignore', windowsHide: true, cwd: dataDir });
+    child.unref();
+    log('desktop', `restore script spawned pid=${child.pid} zip=${files[0]}\n`);
+    setTimeout(() => { quitRequested = true; app.quit(); }, 300);
+    return { ok: true, started: true };
+  } catch (error) { return { ok: false, message: error && error.message || String(error) }; }
+}
+function collectDiagnostics() {
+  let autoLaunch = null;
+  try { autoLaunch = app.getLoginItemSettings().openAtLogin; } catch { /* ignore */ }
+  return JSON.stringify({
+    app: '咸鱼助手', version: APP_VERSION, exe: process.execPath, dataDir, runtimeDir, time: new Date().toISOString(), autoLaunch,
+    settings: readDesktopSettings(), updateConfig: updateConfig(),
+    logs: { shell: tailLogFile('shell', 30), updater: tailLogFile('updater', 50), api: tailLogFile('api', 80), worker: tailLogFile('worker', 50) },
+  }, null, 2);
+}
+function registerDesktopIpc() {
+  ipcMain.handle('fishagent:desktop:info', () => ({ version: APP_VERSION, dataDir, autoLaunch: (() => { try { return app.getLoginItemSettings().openAtLogin; } catch { return false; } })() }));
+  ipcMain.handle('fishagent:desktop:set-auto-launch', (_event, enabled) => {
+    try {
+      app.setLoginItemSettings({ openAtLogin: Boolean(enabled), path: process.execPath, args: ['--hidden'] });
+      return { ok: true, enabled: Boolean(enabled) };
+    } catch (error) { return { ok: false, message: error && error.message || String(error) }; }
+  });
+  ipcMain.handle('fishagent:desktop:backup', () => backupData());
+  ipcMain.handle('fishagent:desktop:restore', () => restoreData());
+  ipcMain.handle('fishagent:desktop:diagnostics', () => collectDiagnostics());
+  ipcMain.handle('fishagent:desktop:logs', (_event, payload) => { const name = ['api', 'worker', 'shell', 'updater'].includes(payload && payload.name) ? payload.name : 'api'; return { name, text: tailLogFile(name, 200) }; });
+  ipcMain.handle('fishagent:desktop:copy-text', (_event, text) => { try { clipboard.writeText(String(text ?? '')); return true; } catch { return false; } });
+  ipcMain.handle('fishagent:desktop:update-config:get', () => { const cfg = rawUpdateConfig(); const c = updateConfig(); return { repo: c.repo, branch: c.branch, mirrors: Array.isArray(cfg.mirrors) ? cfg.mirrors : [], configured: fs.existsSync(path.join(dataDir, 'update-config.json')) }; });
+  ipcMain.handle('fishagent:desktop:update-config:set', (_event, payload) => {
+    try {
+      const cfg = {};
+      const repo = String(payload && payload.repo || '').trim();
+      const branch = String(payload && payload.branch || '').trim();
+      const mirrors = Array.isArray(payload && payload.mirrors) ? payload.mirrors.map((item) => String(item || '').trim()).filter(Boolean) : [];
+      if (repo) cfg.repo = repo;
+      if (branch) cfg.branch = branch;
+      if (mirrors.length) cfg.mirrors = mirrors;
+      const file = path.join(dataDir, 'update-config.json');
+      if (Object.keys(cfg).length === 0) fs.rmSync(file, { force: true }); else fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+      return { ok: true };
+    } catch (error) { return { ok: false, message: error && error.message || String(error) }; }
+  });
+  ipcMain.on('fishagent:tray:status', (_event, payload) => { try { if (tray) { const unread = Number(payload && payload.unread) || 0; tray.setToolTip('咸鱼助手' + (unread > 0 ? ` · ${unread} 条未读` : '')); } } catch { /* ignore */ } });
+}
+
 function createWindow() {
+  const savedWindow = loadWindowState();
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
+    width: savedWindow ? savedWindow.width : 1440,
+    height: savedWindow ? savedWindow.height : 900,
+    ...(savedWindow && Number.isFinite(savedWindow.x) && Number.isFinite(savedWindow.y) ? { x: savedWindow.x, y: savedWindow.y } : {}),
     minWidth: 1100,
     minHeight: 700,
     title: '咸鱼助手',
@@ -563,7 +651,13 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  mainWindow.once('ready-to-show', () => mainWindow.show());
+  const startHidden = process.argv.includes('--hidden');
+  if (savedWindow && savedWindow.maximized) mainWindow.maximize();
+  let saveWindowTimer;
+  const scheduleSaveWindow = () => { clearTimeout(saveWindowTimer); saveWindowTimer = setTimeout(saveWindowState, 400); };
+  mainWindow.on('resize', scheduleSaveWindow);
+  mainWindow.on('move', scheduleSaveWindow);
+  mainWindow.once('ready-to-show', () => { if (!startHidden) mainWindow.show(); });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) && !url.startsWith(`http://127.0.0.1:${PORTS.web}`)) {
       shell.openExternal(url);
@@ -573,6 +667,7 @@ function createWindow() {
   });
   mainWindow.on('close', (event) => {
     // Closing the window keeps 咸鱼助手 running in the tray so message notifications keep working.
+    saveWindowState();
     if (!quitRequested && !quitting) {
       event.preventDefault();
       mainWindow.hide();
@@ -623,7 +718,7 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
     stopServices().finally(() => app.exit(0));
   });
-  app.whenReady().then(() => { try { app.setName('咸鱼助手'); app.setPath('userData', path.join(app.getPath('appData'), 'FishAgent')); app.setAppUserModelId('XianyuAssistant.Desktop'); } catch { /* ignore */ } registerRememberedLoginIpc(); registerWindowIpc(); registerUpdaterIpc(); createTray(); return boot(); });
+  app.whenReady().then(() => { try { app.setName('咸鱼助手'); app.setPath('userData', path.join(app.getPath('appData'), 'FishAgent')); app.setAppUserModelId('XianyuAssistant.Desktop'); } catch { /* ignore */ } registerRememberedLoginIpc(); registerWindowIpc(); registerUpdaterIpc(); registerDesktopIpc(); createTray(); return boot(); });
   // Keep running in the system tray when the window is closed; quitting goes through the tray menu.
   app.on('window-all-closed', () => { /* stay alive in tray */ });
 }

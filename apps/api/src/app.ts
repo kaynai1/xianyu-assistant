@@ -44,7 +44,8 @@ import { ConversationTradeRoleResolver, resolveAndPersistConversationTradeRole }
 import { AutoReplyAgentSettingsService, resolveAutoReplyAgentDefaults, secondsToMilliseconds } from './auto-reply-agent-settings.js';
 import { assertScopedAutoReplyAdmission, autoReplyAdmissionCode } from './auto-reply-enqueue-gate.js';
 import { ToolCallingAutoReplyAgent } from './auto-reply-agent.js';
-import { OpenAISettingsService } from './openai-settings.js';
+
+import { AutoPolishService } from './auto-polish.js';import { OpenAISettingsService } from './openai-settings.js';
 import { ModelProviderRuntimePool } from './model-provider-runtime.js';
 import { AutoReplyActivityService } from './auto-reply-activity.js';
 import { AutoReplyRepairRuntime } from './auto-reply-repair-runtime.js';
@@ -93,6 +94,7 @@ export interface AppRuntime {
   products: ProductService;
   productPublisher: ProductPublishService;
   productLifecycle: ProductLifecycleService;
+  autoPolish: AutoPolishService;
   productEditor: ProductEditService;
   productRepublisher: ProductRepublishService;
   productKnowledgeBase: ProductKnowledgeBaseService;
@@ -564,6 +566,7 @@ export function createApp(config: AppConfig = loadConfig(), options: CreateAppOp
   };
   const productPublisher = new ProductPublishService(xianyu, products, resolveAccountModelClient, productAudit);
   const productLifecycle = new ProductLifecycleService(store, xianyu, productAudit);
+  const autoPolish = new AutoPolishService(store, productLifecycle);
   const productEditor = new ProductEditService(store, xianyu, products, productAudit);
   const productRepublisher = new ProductRepublishService(store, xianyu, products, productPublisher, productAudit);
   const productKnowledgeBase = new ProductKnowledgeBaseService(store, products, resolveAccountModelClient, productAudit);
@@ -706,7 +709,7 @@ export function createApp(config: AppConfig = loadConfig(), options: CreateAppOp
 
   const server = createServer((request, response) => { void handleRequest(runtime, request, response); });
   const runtime: AppRuntime = {
-    config, store, auth, invites, accounts, accountProxy, coupons, orders, orderDelivery, products, productPublisher, productLifecycle, productEditor, productRepublisher, productKnowledgeBase, productAutomation, productAutomationTrigger, productAutomationWorker, paymentEventWorker, productSync, credentials, apiKeyCredentials, openaiSettings, modelProviderRuntime, dashboard, messages, autoReply, autoReplyRepair, autoReplyAgentSettings, autoReplyActivity, redisRealtime, verificationRecoveryBridge, imOwnerServer, workspace, piSkills, workspaceCommands, workspaceRuntime, qrLogin, xianyu, xianyuItemDetail, objectStorage, xianyuIm,
+    autoPolish, config, store, auth, invites, accounts, accountProxy, coupons, orders, orderDelivery, products, productPublisher, productLifecycle, productEditor, productRepublisher, productKnowledgeBase, productAutomation, productAutomationTrigger, productAutomationWorker, paymentEventWorker, productSync, credentials, apiKeyCredentials, openaiSettings, modelProviderRuntime, dashboard, messages, autoReply, autoReplyRepair, autoReplyAgentSettings, autoReplyActivity, redisRealtime, verificationRecoveryBridge, imOwnerServer, workspace, piSkills, workspaceCommands, workspaceRuntime, qrLogin, xianyu, xianyuItemDetail, objectStorage, xianyuIm,
     server, verification, verificationRealtime, verificationBrowser, passwordLogin, passwordRelogin,
     async listen() {
       await verification?.coordinator.start();
@@ -715,9 +718,11 @@ export function createApp(config: AppConfig = loadConfig(), options: CreateAppOp
       await bootstrapRepairPoliciesBestEffort(runtime);
       if (config.xianyuQrMode === 'real') void startAllRecoverableListenersBestEffort(runtime);
       if (passwordOwner && config.xianyuPasswordLoginEnabled !== false && config.xianyuQrMode === 'real') passwordRelogin.start();
+      autoPolish.start();
     },
     async close() {
-      await passwordLogin.close();
+      await passwordLogin.close();      autoPolish.stop();
+
       await passwordRelogin.stop();
       await verificationRealtime?.close();
       await verification?.close();
@@ -1966,6 +1971,49 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
       return success(ctx, result);
     });
   }
+  if (ctx.path === '/api/v1/product-groups' && ctx.method === 'GET') {
+    return success(ctx, { items: await runtime.store.listProductGroups(authContext.admin.id) });
+  }
+  if (ctx.path === '/api/v1/product-groups' && ctx.method === 'POST') {
+    const name = String(ctx.body.name ?? '').trim();
+    return mutation(runtime, ctx, authContext, undefined, async () => {
+      if (!name || name.length > 50) throw new ServiceError(422, 'VALIDATION_FAILED', '分组名称需为 1~50 个字');
+      const productIds = readProductIds(ctx.body.productIds);
+      if (productIds.length === 0) throw new ServiceError(422, 'VALIDATION_FAILED', '请先勾选要加入同款分组的商品');
+      const group = await runtime.store.createProductGroup({ adminId: authContext.admin.id, name, productIds: productIds.slice(0, 100) });
+      return success(ctx, { group }, 201);
+    });
+  }
+  const productGroupDeleteMatch = ctx.path.match(/^\/api\/v1\/product-groups\/([^/]+)\/delete$/);
+  if (productGroupDeleteMatch && ctx.method === 'POST') {
+    const groupId = decodeURIComponent(productGroupDeleteMatch[1]);
+    return mutation(runtime, ctx, authContext, undefined, async () => {
+      const ok = await runtime.store.deleteProductGroup({ adminId: authContext.admin.id, groupId });
+      if (!ok) throw new ServiceError(404, 'NOT_FOUND', '分组不存在');
+      return success(ctx, { deleted: true });
+    });
+  }
+  const productGroupMatch = ctx.path.match(/^\/api\/v1\/product-groups\/([^/]+)$/);
+  if (productGroupMatch && (ctx.method === 'PATCH' || ctx.method === 'DELETE')) {
+    const groupId = decodeURIComponent(productGroupMatch[1]);
+    return mutation(runtime, ctx, authContext, undefined, async () => {
+      if (ctx.method === 'DELETE') {
+        const ok = await runtime.store.deleteProductGroup({ adminId: authContext.admin.id, groupId });
+        if (!ok) throw new ServiceError(404, 'NOT_FOUND', '分组不存在');
+        return success(ctx, { deleted: true });
+      }
+      const patch: { name?: string; productIds?: string[] } = {};
+      if (ctx.body.name !== undefined) {
+        const name = String(ctx.body.name).trim();
+        if (!name || name.length > 50) throw new ServiceError(422, 'VALIDATION_FAILED', '分组名称需为 1~50 个字');
+        patch.name = name;
+      }
+      if (ctx.body.productIds !== undefined) patch.productIds = readProductIds(ctx.body.productIds).slice(0, 100);
+      const group = await runtime.store.updateProductGroup({ adminId: authContext.admin.id, groupId, ...patch });
+      if (!group) throw new ServiceError(404, 'NOT_FOUND', '分组不存在');
+      return success(ctx, { group });
+    });
+  }
   if (ctx.path === '/api/v1/products/edit/prepare' && ctx.method === 'POST') {
     const accountId = optionalString(ctx.body.accountId);
     const productId = optionalString(ctx.body.productId);
@@ -1995,6 +2043,29 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
         requestId: ctx.requestId,
         traceId: ctx.traceId,
       });
+      return success(ctx, result);
+    });
+  }
+  if (ctx.path === '/api/v1/auto-polish' && ctx.method === 'GET') {
+    return success(ctx, { config: await runtime.autoPolish.getConfig() });
+  }
+  if (ctx.path === '/api/v1/auto-polish' && ctx.method === 'PUT') {
+    return mutation(runtime, ctx, authContext, undefined, async () => {
+      const config = await runtime.autoPolish.save({ adminId: authContext.admin.id, enabled: ctx.body.enabled === true, timeOfDay: String(ctx.body.timeOfDay ?? '09:00'), accountIds: readProductIds(ctx.body.accountIds) });
+      return success(ctx, { config });
+    });
+  }
+  if (ctx.path === '/api/v1/auto-polish/run' && ctx.method === 'POST') {
+    return mutation(runtime, ctx, authContext, undefined, async () => {
+      const result = await runtime.autoPolish.runNow(authContext.admin.id);
+      return success(ctx, { result });
+    });
+  }
+  if (ctx.path === '/api/v1/products/polish' && ctx.method === 'POST') {
+    const accountId = optionalString(ctx.body.accountId);
+    return mutation(runtime, ctx, authContext, accountId, async () => {
+      if (!accountId) throw new ServiceError(422, 'VALIDATION_FAILED', 'accountId is required');
+      const result = await runtime.productLifecycle.polish({ adminId: authContext.admin.id, accountId, productIds: readProductIds(ctx.body.productIds), requestId: ctx.requestId, traceId: ctx.traceId });
       return success(ctx, result);
     });
   }

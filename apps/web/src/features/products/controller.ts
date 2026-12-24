@@ -90,6 +90,7 @@ export interface ProductsController {
   publishProduct: (values: ProductPublishFormValues, accountIds?: string[]) => Promise<ProductPublishAccountOutcome[]>;
   offlineProducts: (accountId: string, productIds: string[]) => Promise<ProductLifecycleOutcome>;
   deleteProducts: (accountId: string, productIds: string[]) => Promise<ProductLifecycleOutcome>;
+  polishProducts: (accountId: string, productIds: string[]) => Promise<ProductLifecycleOutcome>;
   editProduct: (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[] }) => Promise<ProductEditOutcome>;
   republishProduct: (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[] }) => Promise<ProductEditOutcome>;
   prepareEditProduct: (product: ProductVM) => Promise<{ ok: boolean; source?: ProductEditSourceVM; message?: string }>;
@@ -226,9 +227,9 @@ export function useProductsController(options: { api?: ProductsApi; initialFilte
     await reload();
     return outcomes;
   }, [productsApi, reload]);
-  const runProductLifecycle = useCallback(async (action: 'offline' | 'delete', accountIdInput: string, productIds: string[]): Promise<ProductLifecycleOutcome> => {
+  const runProductLifecycle = useCallback(async (action: 'offline' | 'delete' | 'polish', accountIdInput: string, productIds: string[]): Promise<ProductLifecycleOutcome> => {
     const accountId = (accountIdInput || filters.accountId || '').trim();
-    const verb = action === 'offline' ? '下架' : '删除';
+    const verb = action === 'offline' ? '下架' : action === 'delete' ? '删除' : '擦亮';
     if (!accountId) {
       const message = '缺少当前账号上下文，请先选择账号。';
       setMutation({ phase: 'error', error: { code: 'VALIDATION_FAILED', message, retryable: false } });
@@ -238,7 +239,7 @@ export function useProductsController(options: { api?: ProductsApi; initialFilte
     setMutation({ phase: 'saving', error: null });
     try {
       const request = { accountId, productIds };
-      const result = action === 'offline' ? await productsApi.offlineProducts(request) : await productsApi.deleteProducts(request);
+      const result = action === 'offline' ? await productsApi.offlineProducts(request) : action === 'delete' ? await productsApi.deleteProducts(request) : await productsApi.polishProducts(request);
       const failed = result.results.filter((item) => !item.ok);
       const okCount = result.results.length - failed.length;
       await reload();
@@ -258,6 +259,7 @@ export function useProductsController(options: { api?: ProductsApi; initialFilte
   }, [productsApi, reload, filters.accountId]);
   const offlineProducts = useCallback((accountId: string, productIds: string[]) => runProductLifecycle('offline', accountId, productIds), [runProductLifecycle]);
   const deleteProducts = useCallback((accountId: string, productIds: string[]) => runProductLifecycle('delete', accountId, productIds), [runProductLifecycle]);
+  const polishProducts = useCallback((accountId: string, productIds: string[]) => runProductLifecycle('polish', accountId, productIds), [runProductLifecycle]);
   const editProduct = useCallback(async (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[] }): Promise<ProductEditOutcome> => {
     setMutation({ phase: 'saving', error: null });
     try {
@@ -434,5 +436,5 @@ export function useProductsController(options: { api?: ProductsApi; initialFilte
   }, [productsApi, reload]);
   const clearMutation = useCallback(() => setMutation({ phase: 'idle', error: null }), []);
 
-  return { filters, setFilters, setKeyword, reload, openProduct, closeProduct, openXianyuDetail, syncXianyuDetail, closeXianyuDetail, createDraft, updateDraft, updateKnowledgeBase, setAutoReplyEnabled, generateKnowledgeBaseFromConversations, optimizeKnowledgeBase, publishProduct, offlineProducts, deleteProducts, editProduct, republishProduct, prepareEditProduct, previewProduct, optimizeDescription, syncFromXianyu, syncError, clearMutation, state, detail, xianyuDetail, mutation };
+  return { filters, setFilters, setKeyword, reload, openProduct, closeProduct, openXianyuDetail, syncXianyuDetail, closeXianyuDetail, createDraft, updateDraft, updateKnowledgeBase, setAutoReplyEnabled, generateKnowledgeBaseFromConversations, optimizeKnowledgeBase, publishProduct, offlineProducts, deleteProducts, polishProducts, editProduct, republishProduct, prepareEditProduct, previewProduct, optimizeDescription, syncFromXianyu, syncError, clearMutation, state, detail, xianyuDetail, mutation };
 }

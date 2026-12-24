@@ -8,6 +8,8 @@ import { useProductsController } from '../controller';
 import { ProductDetailPanel } from './ProductDetailPanel';
 import { ProductDrawer } from './ProductDrawer';
 import { ProductEditSyncDialog } from './ProductEditSyncDialog';
+import { ProductGroupsDialog } from './ProductGroupsDialog';
+import type { ProductGroupVM } from '../api';
 import { ProductListStateView } from './ProductStateView';
 import type { ProductVM } from '../types';
 import { ProductTable } from './ProductTable';
@@ -74,6 +76,10 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
   const [lifecycleConfirm, setLifecycleConfirm] = useState<{ action: 'offline' | 'delete'; product: ProductVM } | null>(null);
   const [lifecycleToast, setLifecycleToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
   const [editSyncProduct, setEditSyncProduct] = useState<ProductVM | null>(null);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [productGroups, setProductGroups] = useState<ProductGroupVM[]>([]);
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [groupMessage, setGroupMessage] = useState('');
   const [republishProduct, setRepublishProduct] = useState<ProductVM | null>(null);
   const [autoReplyPendingId, setAutoReplyPendingId] = useState<string | undefined>();
   const [automationSummaries, setAutomationSummaries] = useState<Record<string, { label: string; detail: string; tone: 'ok' | 'warn' | 'muted' }>>({});
@@ -86,6 +92,24 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
     const timeout = window.setTimeout(() => setLifecycleToast(null), 6000);
     return () => window.clearTimeout(timeout);
   }, [lifecycleToast]);
+
+  async function loadGroups() {
+    try { setProductGroups(await api.listProductGroups()); } catch { setGroupMessage('读取同款分组失败，请稍后重试'); }
+  }
+  async function createGroup(name: string) {
+    if (selectedProductIds.length === 0) { setGroupMessage('请先勾选要加入分组的商品'); return; }
+    setGroupBusy(true); setGroupMessage('');
+    try { await api.createProductGroup({ name, productIds: selectedProductIds }); setGroupMessage(`已创建分组「${name}」（${selectedProductIds.length} 件商品）`); await loadGroups(); }
+    catch (error) { setGroupMessage('创建分组失败：' + (error instanceof Error ? error.message : '未知错误')); }
+    finally { setGroupBusy(false); }
+  }
+  async function deleteGroup(groupId: string) {
+    setGroupBusy(true); setGroupMessage('');
+    try { await api.deleteProductGroup(groupId); setGroupMessage('分组已删除'); await loadGroups(); }
+    catch (error) { setGroupMessage('删除分组失败：' + (error instanceof Error ? error.message : '未知错误')); }
+    finally { setGroupBusy(false); }
+  }
+  function openGroups() { setGroupsOpen(true); setGroupMessage(''); void loadGroups(); }
 
   async function confirmLifecycleAction() {
     if (!lifecycleConfirm) return;
@@ -192,8 +216,8 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
   return (
     <section className="page-stack products-domain" data-products-domain>
       <article className="card panel products-panel">
-        <ProductToolbar currentAccount={currentAccount} accounts={accounts} accountScope={listAccountId ?? '__all__'} onAccountScopeChange={changeAccountScope} contextLoading={accountsLoading} contextError={accountsError} contextMissing={contextMissing} filters={controller.filters} phase={controller.state.phase} syncing={controller.mutation.phase === 'saving'} selectedCount={selectedProductIds.length} onKeywordChange={controller.setKeyword} onStatusChange={(status) => controller.setFilters((previous) => ({ ...previous, status, page: 1 }))} onRefresh={controller.reload} onSync={() => { if (currentAccountId) void controller.syncFromXianyu(currentAccountId); }} onCreate={() => { if (!currentAccountId) return; openProductEditor({ mode: 'create' }); }} onChooseAccount={() => { window.history.pushState({}, '', buildAccountsReauthorizePath()); window.dispatchEvent(new PopStateEvent('popstate')); }} onBatchConfigure={listAccountId ? openBatchAutomation : undefined} />
-        {controller.state.phase === 'success' && pageData && <ProductTable products={products} page={pageData.page} totalPages={pageData.totalPages} total={pageData.total} sortBy={controller.filters.sortBy ?? 'xianyuOrder'} sortOrder={controller.filters.sortOrder ?? 'asc'} onSortChange={(sortBy, sortOrder) => controller.setFilters((previous) => ({ ...previous, sortBy, sortOrder, page: 1 }))} onPageChange={(page) => controller.setFilters((previous) => ({ ...previous, page }))} onOpen={openProduct} onOpenXianyuDetail={openXianyuDetail} onOpenKnowledgeBase={openKnowledgeBase} selectedIds={selectedProductIds} onToggleSelected={(productId) => setSelectedProductIds((previous) => previous.includes(productId) ? previous.filter((id) => id !== productId) : [...previous, productId])} onToggleAll={(checked) => setSelectedProductIds(checked ? products.map((product) => product.id) : [])} onOpenAutomation={(productId) => { setAutomationNotice(null); openAutomation(productId); }} automationSummary={(product) => automationSummaries[product.id] ?? { label: '读取中...', detail: '正在读取规则', tone: 'muted' }} onToggleAutoReply={(product, enabled) => { setAutoReplyPendingId(product.id); void controller.setAutoReplyEnabled(product, enabled).finally(() => setAutoReplyPendingId((current) => current === product.id ? undefined : current)); }} autoReplyPendingId={autoReplyPendingId} onOfflineProduct={(product) => setLifecycleConfirm({ action: 'offline', product })} onDeleteProduct={(product) => setLifecycleConfirm({ action: 'delete', product })} onEditProduct={(product) => { controller.clearMutation(); setEditSyncProduct(product); }} onRepublishProduct={(product) => { controller.clearMutation(); setRepublishProduct(product); }} accountNames={listAccountId ? undefined : accountNames} />}
+        <ProductToolbar currentAccount={currentAccount} accounts={accounts} accountScope={listAccountId ?? '__all__'} onAccountScopeChange={changeAccountScope} onOpenGroups={openGroups} contextLoading={accountsLoading} contextError={accountsError} contextMissing={contextMissing} filters={controller.filters} phase={controller.state.phase} syncing={controller.mutation.phase === 'saving'} selectedCount={selectedProductIds.length} onKeywordChange={controller.setKeyword} onStatusChange={(status) => controller.setFilters((previous) => ({ ...previous, status, page: 1 }))} onRefresh={controller.reload} onSync={() => { if (currentAccountId) void controller.syncFromXianyu(currentAccountId); }} onCreate={() => { if (!currentAccountId) return; openProductEditor({ mode: 'create' }); }} onChooseAccount={() => { window.history.pushState({}, '', buildAccountsReauthorizePath()); window.dispatchEvent(new PopStateEvent('popstate')); }} onBatchConfigure={listAccountId ? openBatchAutomation : undefined} />
+        {controller.state.phase === 'success' && pageData && <ProductTable products={products} page={pageData.page} totalPages={pageData.totalPages} total={pageData.total} sortBy={controller.filters.sortBy ?? 'xianyuOrder'} sortOrder={controller.filters.sortOrder ?? 'asc'} onSortChange={(sortBy, sortOrder) => controller.setFilters((previous) => ({ ...previous, sortBy, sortOrder, page: 1 }))} onPageChange={(page) => controller.setFilters((previous) => ({ ...previous, page }))} onOpen={openProduct} onOpenXianyuDetail={openXianyuDetail} onOpenKnowledgeBase={openKnowledgeBase} selectedIds={selectedProductIds} onToggleSelected={(productId) => setSelectedProductIds((previous) => previous.includes(productId) ? previous.filter((id) => id !== productId) : [...previous, productId])} onToggleAll={(checked) => setSelectedProductIds(checked ? products.map((product) => product.id) : [])} onOpenAutomation={(productId) => { setAutomationNotice(null); openAutomation(productId); }} automationSummary={(product) => automationSummaries[product.id] ?? { label: '读取中...', detail: '正在读取规则', tone: 'muted' }} onToggleAutoReply={(product, enabled) => { setAutoReplyPendingId(product.id); void controller.setAutoReplyEnabled(product, enabled).finally(() => setAutoReplyPendingId((current) => current === product.id ? undefined : current)); }} autoReplyPendingId={autoReplyPendingId} onOfflineProduct={(product) => setLifecycleConfirm({ action: 'offline', product })} onDeleteProduct={(product) => setLifecycleConfirm({ action: 'delete', product })} onEditProduct={(product) => { controller.clearMutation(); setEditSyncProduct(product); }} onRepublishProduct={(product) => { controller.clearMutation(); setRepublishProduct(product); }} onPolishProduct={(product) => { void controller.polishProducts(product.accountId, [product.id]).then((outcome) => setLifecycleToast({ message: outcome.message, tone: outcome.ok ? 'success' : 'error' })); }} accountNames={listAccountId ? undefined : accountNames} />}
         <ProductListStateView phase={controller.state.phase} error={controller.state.error} onRetry={controller.reload} accountSelectionRequired={contextMissing} />
       </article>
       <ProductDetailPanel state={controller.detail} onClose={controller.closeProduct} onRetry={() => controller.detail.productId && controller.openProduct(controller.detail.productId)} onEdit={(product) => { controller.closeProduct(); openProductEditor({ mode: 'edit', product }); }} />
@@ -204,6 +228,7 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
       {automationErrorToast && <Toast message={automationErrorToast} tone="error" onDismiss={() => setAutomationErrorToast(null)} />}
       {syncToast && <Toast message={syncToast} tone="error" onDismiss={() => setSyncToast(null)} />}
       {lifecycleToast && <Toast message={lifecycleToast.message} tone={lifecycleToast.tone} onDismiss={() => setLifecycleToast(null)} />}
+      {groupsOpen && <ProductGroupsDialog groups={productGroups} selectedCount={selectedProductIds.length} accountNames={accountNames} busy={groupBusy} message={groupMessage} onClose={() => setGroupsOpen(false)} onCreate={createGroup} onDelete={deleteGroup} />}
       {editSyncProduct && <ProductEditSyncDialog product={editSyncProduct} accounts={accounts} accountNames={accountNames} saving={controller.mutation.phase === 'saving'} onClose={() => setEditSyncProduct(null)} onSubmit={(input) => controller.editProduct(editSyncProduct, input)} loadSource={() => controller.prepareEditProduct(editSyncProduct)} />}
       {republishProduct && <ProductEditSyncDialog mode="republish" product={republishProduct} accounts={accounts} accountNames={accountNames} saving={controller.mutation.phase === 'saving'} onClose={() => setRepublishProduct(null)} onSubmit={(input) => controller.republishProduct(republishProduct, input)} loadSource={() => controller.prepareEditProduct(republishProduct)} />}
       {lifecycleConfirm && <div className="products-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setLifecycleConfirm(null); }}>

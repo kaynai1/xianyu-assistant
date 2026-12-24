@@ -135,7 +135,7 @@ export function AuthenticatedShell({ admin, onLogout = async () => undefined, lo
   const { accounts: sidebarAccounts, currentAccountId: sidebarCurrentAccountId, setCurrentAccountId: setSidebarCurrentAccountId } = useAccountContext();
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [accountsCollapsed, setAccountsCollapsed] = useState(false);
-  const filteredNavItems = navItems.filter((item) => !sidebarQuery.trim() || item.label.toLowerCase().includes(sidebarQuery.trim().toLowerCase()));
+  const filteredNavItems = navItems.filter((item) => item.key !== 'workspace').filter((item) => !sidebarQuery.trim() || item.label.toLowerCase().includes(sidebarQuery.trim().toLowerCase()));
 
   useEscapeDismiss(accountMenuOpen, () => setAccountMenuOpen(false));
   useEffect(() => {

@@ -129,6 +129,8 @@ export class MemoryStore implements Store {
   private readonly autoReplyAgentConfigs = new Map<string, AutoReplyAgentConfigRecord>();
   private readonly autoReplyRepairPolicies = new Map<string, Map<string, MemoryRepairPolicyRecord>>();
   private readonly products = new Map<string, ProductRecord>();
+  private readonly productGroups = new Map<string, { id: string; adminId: string; name: string; productIds: string[]; createdAt: string; updatedAt: string }>();
+  private autoPolishConfig?: { enabled: boolean; timeOfDay: string; accountIds: string[]; lastRunDate?: string; lastRunAt?: string; lastResult?: import('./domain.js').AutoPolishRunRecord; updatedAt: string };
   private readonly productAutomations = new Map<string, ProductAutomationConfigRecord>();
   private readonly orders = new Map<string, OrderRecord>();
   private readonly paymentEvents = new Map<string, PaymentEventJob & { leaseUntil?: string }>();
@@ -1026,6 +1028,51 @@ export class MemoryStore implements Store {
     for (const binding of [...this.couponBindings.values()]) if (binding.productId === input.productId) this.couponBindings.delete(binding.id);
     this.productAutomations.delete(input.productId);
     return this.products.delete(input.productId);
+  }
+  async listProductGroups(adminId: string): Promise<Array<import('./domain.js').ProductGroupRecord>> {
+    return [...this.productGroups.values()].filter((group) => group.adminId === adminId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((group) => ({
+      id: group.id, name: group.name, createdAt: group.createdAt, updatedAt: group.updatedAt,
+      items: group.productIds.flatMap((productId) => { const product = this.products.get(productId); return product ? [{ productId, accountId: product.accountId, title: product.title, status: product.status, ...(product.externalProductRef ? { externalProductRef: product.externalProductRef } : {}), ...(product.priceMinor !== undefined ? { priceMinor: product.priceMinor } : {}) }] : []; }),
+    }));
+  }
+  async createProductGroup(input: { adminId: string; name: string; productIds: string[] }): Promise<import('./domain.js').ProductGroupRecord> {
+    const id = createId(); const now = new Date().toISOString();
+    const scoped = await this.listScopes(input.adminId); const accountIds = new Set(scoped.map((scope) => scope.accountId));
+    const productIds = [...new Set(input.productIds)].filter((productId) => { const product = this.products.get(productId); return Boolean(product && accountIds.has(product.accountId)); });
+    this.productGroups.set(id, { id, adminId: input.adminId, name: input.name, productIds, createdAt: now, updatedAt: now });
+    return (await this.listProductGroups(input.adminId)).find((group) => group.id === id)!;
+  }
+  async updateProductGroup(input: { adminId: string; groupId: string; name?: string; productIds?: string[] }): Promise<import('./domain.js').ProductGroupRecord | undefined> {
+    const group = this.productGroups.get(input.groupId);
+    if (!group || group.adminId !== input.adminId) return undefined;
+    if (input.name !== undefined) group.name = input.name;
+    if (input.productIds !== undefined) { const scoped = new Set((await this.listScopes(input.adminId)).map((scope) => scope.accountId)); group.productIds = [...new Set(input.productIds)].filter((productId) => { const product = this.products.get(productId); return Boolean(product && scoped.has(product.accountId)); }); }
+    group.updatedAt = new Date().toISOString();
+    return (await this.listProductGroups(input.adminId)).find((item) => item.id === input.groupId);
+  }
+  async deleteProductGroup(input: { adminId: string; groupId: string }): Promise<boolean> {
+    const group = this.productGroups.get(input.groupId);
+    if (!group || group.adminId !== input.adminId) return false;
+    return this.productGroups.delete(input.groupId);
+  }
+  async findGroupedProductForAccount(adminId: string, productId: string, targetAccountId: string): Promise<ProductRecord | undefined> {
+    const group = [...this.productGroups.values()].find((item) => item.adminId === adminId && item.productIds.includes(productId));
+    if (!group) return undefined;
+    for (const pid of group.productIds) {
+      const product = this.products.get(pid);
+      if (product && product.accountId === targetAccountId && product.status === 'published' && String(product.externalProductRef ?? '').trim()) return product;
+    }
+    return undefined;
+  }
+  async getAutoPolishConfig(): Promise<import('./domain.js').AutoPolishConfigRecord | undefined> { return this.autoPolishConfig ? { ...this.autoPolishConfig, accountIds: [...this.autoPolishConfig.accountIds] } : undefined; }
+  async saveAutoPolishConfig(input: { enabled: boolean; timeOfDay: string; accountIds: string[]; lastRunDate?: string | null }): Promise<import('./domain.js').AutoPolishConfigRecord> {
+    const previous = this.autoPolishConfig;
+    this.autoPolishConfig = { enabled: input.enabled, timeOfDay: input.timeOfDay, accountIds: [...input.accountIds], ...(input.lastRunDate ? { lastRunDate: input.lastRunDate } : {}), ...(previous?.lastRunAt ? { lastRunAt: previous.lastRunAt } : {}), ...(previous?.lastResult ? { lastResult: previous.lastResult } : {}), updatedAt: new Date().toISOString() };
+    return { ...this.autoPolishConfig, accountIds: [...this.autoPolishConfig.accountIds] };
+  }
+  async recordAutoPolishRun(input: { date: string; at: string; result: import('./domain.js').AutoPolishRunRecord }): Promise<void> {
+    const previous = this.autoPolishConfig ?? { enabled: false, timeOfDay: '09:00', accountIds: [], updatedAt: new Date().toISOString() };
+    this.autoPolishConfig = { ...previous, lastRunDate: input.date, lastRunAt: input.at, lastResult: input.result, updatedAt: new Date().toISOString() };
   }
   async listCouponBatches(adminId: string, query: CouponBatchListQuery): Promise<CouponBatchListResult> {
     const scopedAccounts = new Set((await this.listScopes(adminId)).map((scope) => scope.accountId));

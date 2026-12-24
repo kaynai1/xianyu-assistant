@@ -100,6 +100,23 @@ export class ProductLifecycleService {
     return { results };
   }
 
+  async polish(input: { adminId: string; accountId: string; productIds: string[]; requestId: string; traceId: string }): Promise<ProductLifecycleResult> {
+    const targets = await this.resolveTargets(input.adminId, input.accountId, input.productIds);
+    const results: ProductLifecycleItemResult[] = [];
+    for (const target of targets) {
+      if (target.product.status === 'archived') { results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: false, message: '商品已下架，无法擦亮' }); continue; }
+      const response = await this.xianyu.polishItem(input.adminId, input.accountId, target.itemId);
+      if (response.success) {
+        results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: true });
+      } else {
+        const message = describeFailure(response);
+        results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: false, message });
+      }
+    }
+    await this.audit({ actorId: input.adminId, action: 'product.polished', targetRef: targets.map((target) => target.product.id).join(','), requestId: input.requestId, traceId: input.traceId, accountId: input.accountId, payload: { results } });
+    return { results };
+  }
+
   private async resolveTargets(adminId: string, accountId: string, productIds: string[]): Promise<LifecycleTarget[]> {
     if (!accountId) throw new ServiceError(422, 'VALIDATION_FAILED', 'accountId is required');
     if (!(await this.store.hasAccountScope(adminId, accountId))) throw new ServiceError(403, 'FORBIDDEN', 'account scope required');

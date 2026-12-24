@@ -146,7 +146,7 @@ export function ProductEditSyncDialog({ mode = 'edit', product, accounts, accoun
 
         <section className="products-edit-sync" aria-label="同步到其他账号">
           <strong>{isRepublish ? '同时重新发布到其他账号的同款商品' : '同步更新到其他账号的同款商品'}</strong>
-          <span>{otherAccounts.length === 0 ? '暂无其他已绑定账号。到「账号管理」添加账号并发布同款商品后，可以在这里勾选一起操作。' : '按当前商品的原标题自动匹配其他账号上的同款商品；勾选后每个账号都会发布新商品并下架它的旧商品。'}</span>
+          <span>{otherAccounts.length === 0 ? '暂无其他已绑定账号。到「账号管理」添加账号并发布同款商品后，可以在这里勾选一起操作。' : '优先按「同款分组」匹配其他账号上的同款商品，没有分组时按原标题匹配；勾选后每个账号都会发布新商品并下架它的旧商品。'}</span>
           {otherAccounts.length > 0 && <div className="products-edit-sync-list">
             {otherAccounts.map((account) => <label key={account.id} className="product-publish-target">
               <input type="checkbox" checked={syncAccountIds.includes(account.id)} disabled={saving || succeeded} onChange={() => toggleAccount(account.id)} />

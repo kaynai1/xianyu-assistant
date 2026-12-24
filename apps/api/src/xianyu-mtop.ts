@@ -353,6 +353,13 @@ export class XianyuMtopClient {
     return { pages, items, hasMore };
   }
 
+  /** 擦亮 (polish) a listing so it gets fresh exposure in the Xianyu feed. */
+  async polishItem(adminId: string, accountId: string, itemId: string): Promise<MtopResult> {
+    const normalized = String(itemId ?? '').trim();
+    if (!normalized) return { success: false, accountInvalid: false, errorCode: 'ITEM_ID_MISSING', message: 'item id is required', cookieHeader: '' };
+    return this.callApi(adminId, accountId, 'mtop.taobao.idle.item.polish', '2.0', { itemId: normalized }, { spm_cnt: 'a21ybx.item.0.0' });
+  }
+
   /** Take listings offline on Xianyu seller item management (batch API, comma-joined ids). */
   async offlineItems(adminId: string, accountId: string, itemIds: readonly string[]): Promise<MtopResult> {
     const cleaned: string[] = [];

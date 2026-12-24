@@ -1,11 +1,11 @@
 {
-  "version": "1.1.1",
-  "publishedAt": "2026-12-24T09:18:04.763Z",
-  "notes": "咸鱼助手 v1.1.1 更新：\n• 窗口改为透明圆角浮窗，右上角胶囊控制条（设置 / 最小化 / 最大化 / 关闭）\n• 侧栏改版：功能搜索、绑定闲鱼账号列表与一键切换、底部用户卡\n• 在线聊天支持多账号「全部账号」聚合，去掉分割线改为悬浮面板\n• 角色待确认的会话支持手动「标记为卖家会话 / 买家会话」\n• 新消息 Windows 通知显示「咸鱼助手」与新 logo，新增叮咚提示音\n• Workspace 状态文案优化；应用内检测更新支持国内多线路下载",
+  "version": "1.1.2",
+  "publishedAt": "2026-12-24T09:54:47.381Z",
+  "notes": "咸鱼助手 v1.1.2 更新：\n• 设置页新增「桌面、通知与数据」面板：开机自启、提示音开关与音量、更新线路配置、数据备份与一键恢复、运行日志查看、诊断信息复制\n• 点击 Windows 新消息通知可直接跳转到对应会话；托盘图标显示未读消息提示\n• 窗口位置与大小自动记忆；启动时检测更新，发现新版本在侧栏显示红点\n• 商品页新增「同款分组」：可把不同账号上的同款商品归为一组，跨账号编辑/重发更新时优先同步到同组商品\n• 在线聊天新增「话术」快捷回复库（本机保存，点击一键填入输入框）\n• 商品列表新增「擦亮」按钮；设置页新增「定时自动擦亮」：每天定时自动擦亮所有已登录账号的在售商品，也可手动立即擦亮一次",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.1.zip",
-    "size": 2415867,
-    "sha256": "2276d5ac9ec917c14d72213d632f5fd48aa48e175593501e31491ade3a36d758",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.1/xianyu-assistant-update-1.1.1.zip"
+    "fileName": "xianyu-assistant-update-1.1.2.zip",
+    "size": 2068947,
+    "sha256": "1134130ffc5c58b72198c2c1722b7b0066f9ed7adc8d0f085c5c412b5877d8f6",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.2/xianyu-assistant-update-1.1.2.zip"
   }
 }
