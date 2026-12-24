@@ -54,8 +54,9 @@ export class ProductRepublishService {
     private readonly audit: (input: { actorId: string; action: string; targetRef?: string; requestId: string; traceId: string; payload: unknown; accountId?: string }) => Promise<string>,
   ) {}
 
-  async republish(input: { adminId: string; accountId: string; productId: string; title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds?: string[]; requestId: string; traceId: string }): Promise<ProductRepublishResult> {
+  async republish(input: { adminId: string; accountId: string; productId: string; title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds?: string[]; replacementImages?: ProductPublishImageInput[]; requestId: string; traceId: string }): Promise<ProductRepublishResult> {
     const fields = validateFields(input);
+    if (input.replacementImages && input.replacementImages.length > MAX_IMAGES) throw new ServiceError(422, 'VALIDATION_FAILED', `替换图片最多 ${MAX_IMAGES} 张`);
     const primary = await this.loadOwnedProduct(input.adminId, input.accountId, input.productId);
     if (!primary.itemId) throw new ServiceError(422, 'VALIDATION_FAILED', '该商品还没有发布到闲鱼，无需重新发布');
 
@@ -77,21 +78,22 @@ export class ProductRepublishService {
     }
 
     const completed = new Map<string, ProductRepublishItemResult>();
-    for (const target of targets) completed.set(target.accountId, await this.republishTarget(input.adminId, target, fields, input.requestId, input.traceId));
+    for (const target of targets) completed.set(target.accountId, await this.republishTarget(input.adminId, target, fields, input.requestId, input.traceId, input.replacementImages));
     const orderedAccounts = [input.accountId, ...syncAccountIds];
     const results = orderedAccounts.map((accountId) => completed.get(accountId) ?? preResults.get(accountId)).filter((item): item is ProductRepublishItemResult => Boolean(item));
     return { results };
   }
 
-  private async republishTarget(adminId: string, target: RepublishTarget, fields: ProductRepublishFields, requestId: string, traceId: string): Promise<ProductRepublishItemResult> {
+  private async republishTarget(adminId: string, target: RepublishTarget, fields: ProductRepublishFields, requestId: string, traceId: string, replacementImages?: ProductPublishImageInput[]): Promise<ProductRepublishItemResult> {
     const base = { accountId: target.accountId, productId: target.productId, itemId: target.itemId, title: fields.title };
     try {
       const detail = await this.xianyu.callApi(adminId, target.accountId, EDIT_DETAIL_API, '1.0', { itemId: target.itemId }, EDIT_EXTRA_PARAMS, { referer: `https://www.goofish.com/publish?itemId=${encodeURIComponent(target.itemId)}` });
       if (!detail.success) throw new ServiceError(502, 'XIANYU_DETAIL_FAILED', `读取旧商品详情失败：${describeFailure(detail)}`);
       const snapshot = recordOf(recordOf(detail.response)?.data);
       if (!snapshot) throw new ServiceError(502, 'XIANYU_DETAIL_FAILED', '闲鱼未返回旧商品详情，无法重新发布');
-      const images = await downloadListingImages(snapshot);
-      if (images.length === 0) throw new ServiceError(422, 'VALIDATION_FAILED', '旧商品详情里没有可用图片，无法重新发布');
+      const hasReplacement = Boolean(replacementImages && replacementImages.length > 0);
+      const images = hasReplacement ? replacementImages! : await downloadListingImages(snapshot);
+      if (images.length === 0 && !hasReplacement) throw new ServiceError(422, 'VALIDATION_FAILED', '旧商品详情里没有可用图片，无法重新发布');
       const postage = mapPostage(snapshot.itemPostFeeDTO);
       const location = mapLocation(snapshot.itemAddrDTO);
       const snapshotOrig = positiveInt(recordOf(snapshot.itemPriceDTO)?.origPriceInCent);

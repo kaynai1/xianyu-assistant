@@ -1990,6 +1990,7 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
         priceMinor: parsePublishMinor(ctx.body.priceMinor),
         originalPriceMinor: originalPriceRaw === undefined || originalPriceRaw === null || originalPriceRaw === '' ? undefined : parsePublishMinor(originalPriceRaw),
         syncAccountIds: readProductIds(ctx.body.syncAccountIds),
+        replacementImages: readPublishImages(ctx.body.images),
         requestId: ctx.requestId,
         traceId: ctx.traceId,
       });

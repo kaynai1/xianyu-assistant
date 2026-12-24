@@ -23,10 +23,13 @@ export function ProductEditSyncDialog({ mode = 'edit', product, accounts, accoun
   accountNames: Record<string, string>;
   saving: boolean;
   onClose: () => void;
-  onSubmit: (input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[] }) => Promise<ProductEditOutcome>;
+  onSubmit: (input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[]; images?: File[] }) => Promise<ProductEditOutcome>;
   loadSource: () => Promise<{ ok: boolean; source?: ProductEditSourceVM; message?: string }>;
 }) {
   const isRepublish = mode === 'republish';
+  const [replacementImages, setReplacementImages] = useState<File[]>([]);
+  const replacementInputRef = useRef<HTMLInputElement>(null);
+  function addReplacementImages(files: File[]) { const images = files.filter((file) => /^image\//.test(file.type)); if (images.length === 0) return; setReplacementImages((previous) => [...previous, ...images].slice(0, 9)); }
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priceYuan, setPriceYuan] = useState('');
@@ -108,7 +111,7 @@ export function ProductEditSyncDialog({ mode = 'edit', product, accounts, accoun
     if (saving || loadPhase !== 'ready' || blockReason || (isRepublish && !confirmed)) return;
     const parsed = validate();
     if (!parsed) return;
-    const next = await onSubmit({ title: title.trim(), description: description.trim(), priceMinor: parsed.priceMinor, ...(parsed.originalPriceMinor !== undefined ? { originalPriceMinor: parsed.originalPriceMinor } : {}), syncAccountIds });
+    const next = await onSubmit({ title: title.trim(), description: description.trim(), priceMinor: parsed.priceMinor, ...(parsed.originalPriceMinor !== undefined ? { originalPriceMinor: parsed.originalPriceMinor } : {}), syncAccountIds, ...(isRepublish && replacementImages.length > 0 ? { images: replacementImages } : {}) });
     setOutcome(next);
   }
 
@@ -155,6 +158,17 @@ export function ProductEditSyncDialog({ mode = 'edit', product, accounts, accoun
           </div>}
         </section>
 
+        {isRepublish && <section className="products-edit-images" aria-label="替换商品图片">
+          <strong>替换商品图片（可选，最多 9 张）</strong>
+          <span>不选图片时沿用旧商品的原图；选择后会按下面顺序用新图片重新发布（第一张为封面）。原商品含视频时视频不会保留。</span>
+          <div className="products-edit-images-row">
+            <input ref={replacementInputRef} className="product-publish-file-input" type="file" accept="image/*" multiple data-testid="republish-image-input" onChange={(event) => { addReplacementImages(Array.from(event.target.files ?? [])); event.currentTarget.value = ''; }} />
+            <button className="btn ghost btn-small" type="button" disabled={saving || succeeded} onClick={() => replacementInputRef.current?.click()}>选择新图片</button>
+            {replacementImages.length > 0 && <button className="btn ghost btn-small" type="button" disabled={saving || succeeded} onClick={() => setReplacementImages([])}>清空</button>}
+            <small>已选 {replacementImages.length} / 9 张</small>
+          </div>
+          {replacementImages.length > 0 && <div className="products-edit-images-list">{replacementImages.map((file, index) => <span key={file.name + '-' + index}><em>{index === 0 ? '封面' : index + 1}</em>{file.name}<button type="button" aria-label={'移除图片 ' + file.name} onClick={() => setReplacementImages((previous) => previous.filter((_, i) => i !== index))}>×</button></span>)}</div>}
+        </section>}
         {isRepublish && <label className="products-edit-confirm">
           <input type="checkbox" checked={confirmed} disabled={saving || succeeded} onChange={(event) => setConfirmed(event.target.checked)} />
           <span>我已知晓：新商品编号会变化，旧链接的浏览/想要/成交记录不会保留，旧商品会被下架</span>

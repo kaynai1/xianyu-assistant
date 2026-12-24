@@ -464,3 +464,14 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .scheduled-task-main small { color: #8a8fb3; font-size: 11px; }
 .scheduled-task-item.failed .scheduled-task-main small { color: #c0392b; }
 .scheduled-task-item .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Republish replacement images */
+.products-edit-images { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: #f7f8fe; }
+.products-edit-images > strong { color: #2b2f58; font-size: 12.5px; }
+.products-edit-images > span { color: #7d82a3; font-size: 11.5px; line-height: 1.55; }
+.products-edit-images-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.products-edit-images-row small { color: #7d82a3; font-size: 11.5px; }
+.products-edit-images-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.products-edit-images-list span { display: inline-flex; align-items: center; gap: 4px; max-width: 210px; padding: 3px 6px 3px 4px; border-radius: 8px; background: #fff; color: #4d5278; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.products-edit-images-list em { flex: 0 0 auto; padding: 1px 5px; border-radius: 999px; background: rgba(91, 108, 240, .12); color: #5b6cf0; font-style: normal; font-weight: 700; font-size: 10px; }
+.products-edit-images-list button { flex: 0 0 auto; border: 0; background: transparent; color: #8a8fb3; cursor: pointer; font-size: 13px; line-height: 1; }

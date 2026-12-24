@@ -86,6 +86,7 @@ export interface ProductEditRequest {
   priceMinor: number;
   originalPriceMinor?: number;
   syncAccountIds: string[];
+  images?: File[];
 }
 
 export interface ProductEditItemResultVM {
@@ -661,7 +662,8 @@ export function createProductsApi(transport: ProductsApiTransport): ProductsApi 
     },
     async republishProduct(input, options = {}) {
       const post = requireTransportMethod(transport, 'post');
-      const payload = await post<ProductRepublishResultVM | ApiEnvelope<ProductRepublishResultVM>>('/api/v1/products/republish', {
+      const headers = { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-republish') };
+      let body: unknown = {
         accountId: input.accountId,
         productId: input.productId,
         title: input.title,
@@ -669,7 +671,20 @@ export function createProductsApi(transport: ProductsApiTransport): ProductsApi 
         priceMinor: input.priceMinor,
         ...(input.originalPriceMinor !== undefined ? { originalPriceMinor: input.originalPriceMinor } : {}),
         syncAccountIds: input.syncAccountIds,
-      }, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-republish') } });
+      };
+      if (input.images && input.images.length > 0) {
+        const form = new FormData();
+        form.set('accountId', input.accountId);
+        form.set('productId', input.productId);
+        form.set('title', input.title);
+        form.set('description', input.description);
+        form.set('priceMinor', String(input.priceMinor));
+        form.set('originalPriceMinor', input.originalPriceMinor === undefined ? '' : String(input.originalPriceMinor));
+        form.set('syncAccountIds', input.syncAccountIds.join(','));
+        for (const file of input.images) form.append('images', file, file.name);
+        body = form;
+      }
+      const payload = await post<ProductRepublishResultVM | ApiEnvelope<ProductRepublishResultVM>>('/api/v1/products/republish', body, { headers });
       return unwrapEnvelope(payload);
     },
     async syncFromXianyu(accountId, options = {}) {

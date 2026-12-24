@@ -92,7 +92,7 @@ export interface ProductsController {
   deleteProducts: (accountId: string, productIds: string[]) => Promise<ProductLifecycleOutcome>;
   polishProducts: (accountId: string, productIds: string[]) => Promise<ProductLifecycleOutcome>;
   editProduct: (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[] }) => Promise<ProductEditOutcome>;
-  republishProduct: (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[] }) => Promise<ProductEditOutcome>;
+  republishProduct: (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[]; images?: File[] }) => Promise<ProductEditOutcome>;
   prepareEditProduct: (product: ProductVM) => Promise<{ ok: boolean; source?: ProductEditSourceVM; message?: string }>;
   previewProduct: (values: Pick<ProductPublishFormValues, 'accountId' | 'title' | 'description' | 'attachments'>) => Promise<ProductPublishPreviewVM>;
   optimizeDescription: (input: { accountId: string; title: string; description: string }) => Promise<string>;
@@ -284,12 +284,12 @@ export function useProductsController(options: { api?: ProductsApi; initialFilte
       return { ok: false, okCount: 0, results: [{ accountId: product.accountId, productId: product.id, ok: false, message: rawMessage }], message };
     }
   }, [productsApi, reload]);
-  const republishProduct = useCallback(async (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[] }): Promise<ProductEditOutcome> => {
+  const republishProduct = useCallback(async (product: ProductVM, input: { title: string; description: string; priceMinor: number; originalPriceMinor?: number; syncAccountIds: string[]; images?: File[] }): Promise<ProductEditOutcome> => {
     setMutation({ phase: 'saving', error: null });
     try {
       const result = await productsApi.republishProduct({
         accountId: product.accountId, productId: product.id, title: input.title, description: input.description,
-        priceMinor: input.priceMinor, originalPriceMinor: input.originalPriceMinor, syncAccountIds: input.syncAccountIds,
+        priceMinor: input.priceMinor, originalPriceMinor: input.originalPriceMinor, syncAccountIds: input.syncAccountIds, images: input.images,
       });
       const failed = result.results.filter((item) => !item.ok);
       const okCount = result.results.length - failed.length;

@@ -1,11 +1,11 @@
 {
-  "version": "1.1.8",
-  "publishedAt": "2026-12-24T11:01:01.351Z",
-  "notes": "咸鱼助手 v1.1.8 更新：\n• 发布商品弹窗新增「定时任务」管理：可查看所有待执行/执行失败的定时发布任务（时间、标题、账号），支持取消待执行任务、删除失败记录\n• 修复发布商品弹窗残余阴影与位置内缩问题（v1.1.7 后续完善）",
+  "version": "1.1.9",
+  "publishedAt": "2026-12-24T11:30:52.935Z",
+  "notes": "咸鱼助手 v1.1.9 更新：\n• 「重发更新」支持替换商品图片：在重发更新弹窗里可选最多 9 张新图片（第一张为封面），不选则沿用旧商品原图；多账号同款同步重发时也会使用新图片\n• 后端重发接口支持 multipart 图片上传（未传图片时保持原有行为）",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.8.zip",
-    "size": 1158782,
-    "sha256": "8e7c09cef9fd4e5583cced72d5e47607bd3eca8caedb7d86ffb5ac3adb532ee0",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.8/xianyu-assistant-update-1.1.8.zip"
+    "fileName": "xianyu-assistant-update-1.1.9.zip",
+    "size": 1159457,
+    "sha256": "a9b3fb3b316188d8a95f303f92903bbb886093fb0a2eb7ed1b61ad796c58b7ed",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.9/xianyu-assistant-update-1.1.9.zip"
   }
 }
