@@ -67,6 +67,8 @@ export class XianyuImService {
   private readonly identityCache = new Map<string, { buyerDisplayName?: string; buyerAvatarUrl?: string }>();
   /** After the optional buyer-profile lookup is challenged by platform risk control, pause it for a while instead of hammering it per conversation. */
   private readonly identityLookupSuspendedUntil = new Map<string, number>();
+  /** Public profile (page.head) fallback is paused separately after a platform challenge. */
+  private readonly headLookupSuspendedUntil = new Map<string, number>();
   private readonly tradeRoleResolver: ConversationTradeRoleResolver;
   private readonly maxAutoReplyMessageAgeMs: number;
   private readonly inboundInboxWorker: InboundInboxWorker;
@@ -128,10 +130,10 @@ export class XianyuImService {
       const enrichedEntries: Array<readonly [string, typeof parsedItems[number]]> = [];
       // Resolve every incomplete row, but keep the external profile calls bounded
       // so a large conversation page does not create an unbounded request burst.
-      for (let index = 0; index < enrichTargets.length; index += 8) {
-        const batch = enrichTargets.slice(index, index + 8);
-        const resolved = await Promise.all(batch.map(async (item) => [item.externalConversationRef, await this.enrichConversationIdentity(adminId, accountId, item)] as const));
-        enrichedEntries.push(...resolved);
+      // Resolve sequentially and cap each refresh so a burst of profile lookups cannot trip platform risk control.
+      for (const item of enrichTargets.slice(0, 12)) {
+        enrichedEntries.push([item.externalConversationRef, await this.enrichConversationIdentity(adminId, accountId, item)]);
+        await new Promise((resolve) => setTimeout(resolve, 150));
       }
       const enrichedByRef = new Map(enrichedEntries);
       const account = await this.store.getAccount(adminId, accountId);
@@ -1308,12 +1310,14 @@ export class XianyuImService {
       } catch { /* fall through to public profile fallback */ }
     }
     // Fallback: public user profile (page.head). Works even when the IM user.query endpoint is risk-challenged.
-    if ((!name || !avatar) && parsed.buyerRef) {
+    if ((!name || !avatar) && parsed.buyerRef && (this.headLookupSuspendedUntil.get(accountId) ?? 0) <= Date.now()) {
       try {
         const head = await withTimeout(this.mtop.fetchUserHead(adminId, accountId, parsed.buyerRef), 2_500);
         if (head?.success) {
           name = name ?? realName(head.buyerDisplayName);
           avatar = avatar ?? head.buyerAvatarUrl;
+        } else if (head && (head.errorCode === 'ACCOUNT_VALIDATION_REQUIRED' || /FAIL_SYS_USER_VALIDATE|RGV587/i.test(head.message ?? ''))) {
+          this.headLookupSuspendedUntil.set(accountId, Date.now() + 30 * 60_000);
         }
       } catch { /* ignore */ }
     }
