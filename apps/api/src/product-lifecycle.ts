@@ -141,6 +141,39 @@ export class ProductLifecycleService {
     return { results };
   }
 
+  /** Xianyu-style "one-click polish": polish every active listing on all logged-in bound accounts. */
+  async polishAll(input: { adminId: string; accountIds?: string[]; requestId: string; traceId: string }): Promise<ProductLifecycleResult & { total: number; ok: number; failed: number }> {
+    const requested = new Set((input.accountIds ?? []).map((id) => String(id ?? '').trim()).filter(Boolean));
+    const accounts = (await this.store.listAccounts(input.adminId, { page: 1, pageSize: 100 })).items.filter((account) => account.status !== 'disabled' && account.status !== 'expired' && !account.riskEpisode && (requested.size === 0 || requested.has(account.id)));
+    const results: ProductLifecycleItemResult[] = [];
+    for (const account of accounts) {
+      const targets: LifecycleTarget[] = [];
+      for (let page = 1; page <= 5; page += 1) {
+        const listed = await this.store.listProducts(input.adminId, { accountId: account.id, page, pageSize: 100 });
+        for (const product of listed.items) {
+          const itemId = String(product.externalProductRef ?? '').trim();
+          if (product.status !== 'archived' && itemId) targets.push({ product, itemId });
+        }
+        if (page >= listed.totalPages) break;
+      }
+      for (let index = 0; index < targets.length; index += 1) {
+        const target = targets[index]!;
+        try {
+          const response = await this.xianyu.polishItem(input.adminId, account.id, target.itemId);
+          if (response.success) results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: true });
+          else results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: false, message: describeFailure(response) });
+        } catch (error) {
+          results.push({ productId: target.product.id, itemId: target.itemId, title: target.product.title, ok: false, message: error instanceof Error ? error.message.slice(0, 120) : '擦亮失败' });
+        }
+        if (index < targets.length - 1) await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    }
+    const ok = results.filter((item) => item.ok).length;
+    const failed = results.length - ok;
+    await this.audit({ actorId: input.adminId, action: 'product.polished_all', targetRef: accounts.map((account) => account.id).join(','), requestId: input.requestId, traceId: input.traceId, payload: { total: results.length, ok, failed } });
+    return { results, total: results.length, ok, failed };
+  }
+
   private async resolveTargets(adminId: string, accountId: string, productIds: string[]): Promise<LifecycleTarget[]> {
     if (!accountId) throw new ServiceError(422, 'VALIDATION_FAILED', 'accountId is required');
     if (!(await this.store.hasAccountScope(adminId, accountId))) throw new ServiceError(403, 'FORBIDDEN', 'account scope required');

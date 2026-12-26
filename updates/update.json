@@ -1,11 +1,11 @@
 {
-  "version": "1.1.16",
-  "publishedAt": "2026-12-24T14:16:36.620Z",
-  "notes": "咸鱼助手 v1.1.16 更新：\n• 修复搜索框「方框套方框」：去掉输入框自身的内层边框与背景，只保留外层圆角搜索框（商品、聊天、账号、卡券等搜索框统一生效）",
+  "version": "1.1.17",
+  "publishedAt": "2026-12-26T18:39:50.607Z",
+  "notes": "咸鱼助手 v1.1.17 更新：\n• 商品管理新增「一键擦亮」：点一下可依次擦亮所有已登录账号上的全部在售商品（跳过已下架/未发布/未登录或需验证账号），带二次确认、逐件间隔约 0.3 秒，完成后提示成功/失败数量及原因",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.16.zip",
-    "size": 1161420,
-    "sha256": "56f34964ea9496b6e2606231b88d06eb93f054fcc588451500cda30433008f36",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.16/xianyu-assistant-update-1.1.16.zip"
+    "fileName": "xianyu-assistant-update-1.1.17.zip",
+    "size": 1162483,
+    "sha256": "8a459dae5ff45c495ff0f17ac1f6052f891d1e4b608853ab10859b7101f2f7cf",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.17/xianyu-assistant-update-1.1.17.zip"
   }
 }

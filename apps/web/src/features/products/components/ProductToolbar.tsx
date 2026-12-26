@@ -14,7 +14,7 @@ const statuses: Array<{ value: ProductStatus | 'all'; label: string }> = [
   { value: 'archived', label: '已归档' },
 ];
 
-export function ProductToolbar({ currentAccount, accounts = [], accountScope, contextLoading, contextError, contextMissing, filters, phase, syncing, selectedCount = 0, onKeywordChange, onStatusChange, onRefresh, onSync, onCreate, onChooseAccount, onBatchConfigure, onAccountScopeChange, onOpenGroups }: {
+export function ProductToolbar({ currentAccount, accounts = [], accountScope, contextLoading, contextError, contextMissing, filters, phase, syncing, selectedCount = 0, onKeywordChange, onStatusChange, onRefresh, onSync, onCreate, onChooseAccount, onBatchConfigure, onAccountScopeChange, onOpenGroups, onPolishAll, polishingAll }: {
   currentAccount?: AccountVM;
   accounts?: AccountVM[];
   accountScope?: string;
@@ -34,6 +34,8 @@ export function ProductToolbar({ currentAccount, accounts = [], accountScope, co
   onBatchConfigure?: () => void;
   onAccountScopeChange?: (value: string) => void;
   onOpenGroups?: () => void;
+  onPolishAll?: () => void;
+  polishingAll?: boolean;
 }) {
   const actionDisabled = contextLoading || contextMissing;
   const scopeAccount = accountScope && accountScope !== '__all__' ? accounts.find((account) => account.id === accountScope) : undefined;
@@ -51,6 +53,7 @@ export function ProductToolbar({ currentAccount, accounts = [], accountScope, co
       <SelectField aria-label="商品状态" className="products-status-select" value={filters.status ?? 'all'} onChange={(event) => onStatusChange(event.target.value as ProductStatus | 'all')} options={statuses} />
       {onOpenGroups && <Button variant="ghost" type="button" data-testid="product-groups" onClick={onOpenGroups} disabled={actionDisabled}>同款分组</Button>}
       {onBatchConfigure && <Button variant="ghost" className="products-batch-button" type="button" data-testid="batch-automation" onClick={onBatchConfigure} disabled={actionDisabled || selectedCount === 0}>批量配置自动化{selectedCount > 0 ? ` ${selectedCount}件` : ''}</Button>}
+      {onPolishAll && <Button variant="ghost" type="button" data-testid="polish-all-products" onClick={onPolishAll} disabled={actionDisabled || polishingAll}>{polishingAll ? '擦亮中…' : '一键擦亮'}</Button>}
       <Button variant="ghost" type="button" data-testid="refresh-products" onClick={onRefresh} disabled={phase === 'loading' || actionDisabled}>刷新</Button>
       <Button variant="ghost" type="button" data-testid="sync-products" onClick={onSync} disabled={syncing || actionDisabled}>{syncing ? '同步中…' : '同步闲鱼'}</Button>
       <Button variant="primary" type="button" data-testid="publish-product" onClick={onCreate} disabled={actionDisabled}>发布商品</Button>

@@ -28,6 +28,7 @@ export interface ProductsApi {
   prepareEdit(input: { accountId: string; productId: string }, options?: { idempotencyKey?: string }): Promise<ProductEditSourceVM>;
   republishProduct(input: ProductEditRequest, options?: { idempotencyKey?: string }): Promise<ProductRepublishResultVM>;
   polishProducts(input: ProductLifecycleRequest, options?: { idempotencyKey?: string }): Promise<ProductLifecycleResultVM>;
+  polishAllProducts(options?: { accountIds?: string[]; idempotencyKey?: string }): Promise<ProductLifecycleResultVM & { total: number; ok: number; failed: number }>;
   listProductGroups(): Promise<ProductGroupVM[]>;
   createProductGroup(input: { name: string; productIds: string[] }, options?: { idempotencyKey?: string }): Promise<ProductGroupVM>;
   deleteProductGroup(groupId: string, options?: { idempotencyKey?: string }): Promise<void>;
@@ -660,6 +661,11 @@ export function createProductsApi(transport: ProductsApiTransport): ProductsApi 
       const payload = await post<ProductLifecycleResultVM | ApiEnvelope<ProductLifecycleResultVM>>('/api/v1/products/polish', { accountId: input.accountId, productIds: input.productIds }, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-polish') } });
       return unwrapEnvelope(payload);
     },
+    async polishAllProducts(options = {}) {
+      const post = requireTransportMethod(transport, 'post');
+      const payload = await post<(ProductLifecycleResultVM & { total: number; ok: number; failed: number }) | ApiEnvelope<ProductLifecycleResultVM & { total: number; ok: number; failed: number }>>('/api/v1/products/polish-all', { accountIds: options.accountIds ?? [] }, { headers: { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-polish-all') } });
+      return unwrapEnvelope(payload);
+    },
     async republishProduct(input, options = {}) {
       const post = requireTransportMethod(transport, 'post');
       const headers = { 'Idempotency-Key': options.idempotencyKey ?? idempotencyKey('product-republish') };
@@ -883,6 +889,7 @@ export function createMockProductsApi(seed: ProductVM[] = [
       return { accountId: input.accountId, productId: target.id, itemId: target.externalProductRef ?? '', title: target.title, description: target.description ?? '', priceMinor: target.priceMinor ?? 0, editable: true };
     },
     async polishProducts(input) { return { results: input.productIds.map((productId) => ({ productId, ok: true })) }; },
+    async polishAllProducts() { const items = seed.filter((item) => item.status !== 'archived' && item.externalProductRef); return { results: items.map((item) => ({ productId: item.id, itemId: item.externalProductRef ?? '', title: item.title, ok: true })), total: items.length, ok: items.length, failed: 0 }; },
     async republishProduct(input) {
       const target = seed.find((item) => item.id === input.productId);
       if (!target) return { results: [{ accountId: input.accountId, productId: input.productId, itemId: '', title: input.title, ok: false, message: '商品不存在' }] };

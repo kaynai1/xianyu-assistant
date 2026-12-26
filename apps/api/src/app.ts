@@ -2087,6 +2087,12 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
       return success(ctx, { result });
     });
   }
+  if (ctx.path === '/api/v1/products/polish-all' && ctx.method === 'POST') {
+    return mutation(runtime, ctx, authContext, undefined, async () => {
+      const result = await runtime.productLifecycle.polishAll({ adminId: authContext.admin.id, accountIds: readProductIds(ctx.body.accountIds), requestId: ctx.requestId, traceId: ctx.traceId });
+      return success(ctx, result);
+    });
+  }
   if (ctx.path === '/api/v1/products/polish' && ctx.method === 'POST') {
     const accountId = optionalString(ctx.body.accountId);
     return mutation(runtime, ctx, authContext, accountId, async () => {
