@@ -452,17 +452,43 @@ function updateDownloadUrls(manifest) {
   const urls = [];
   const push = (value) => { if (value && !urls.includes(value)) urls.push(value); };
   for (const mirror of cfg.mirrors) push(mirror.includes('{file}') ? mirror.replace('{file}', fileName) : `${mirror.replace(/\/$/, '')}/${fileName}`);
+  // jsDelivr China-friendly nodes first (the update zip is also committed under updates/ in the repo).
+  push(`https://fastly.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
   push(`https://gcore.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
+  push(`https://cdn.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
   push(`https://gh-proxy.com/${cfg.rawBase}${fileName}`);
   push(`https://ghproxy.net/${cfg.rawBase}${fileName}`);
+  push(`https://ghfast.top/${cfg.rawBase}${fileName}`);
   if (manifest.bundle && typeof manifest.bundle.url === 'string') {
     push(`https://gh-proxy.com/${manifest.bundle.url}`);
     push(`https://ghproxy.net/${manifest.bundle.url}`);
+    push(`https://ghfast.top/${manifest.bundle.url}`);
   }
-  push(`https://cdn.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
-  push(`https://fastly.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/updates/${fileName}`);
   push(`${cfg.rawBase}${fileName}`);
+  if (manifest.bundle && typeof manifest.bundle.url === 'string') push(manifest.bundle.url);
   return urls;
+}
+
+async function probeDownloadUrl(url) {
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
+  try {
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { 'User-Agent': 'xianyu-assistant-updater', Range: 'bytes=0-1023' } });
+    const elapsed = Date.now() - started;
+    const ok = response.ok || response.status === 206;
+    try { await response.body?.cancel(); } catch { /* ignore */ }
+    return { url, ok, ms: ok ? elapsed : 999999 };
+  } catch { return { url, ok: false, ms: 999999 }; } finally { clearTimeout(timer); }
+}
+
+/** Probe all download routes in parallel and try the fastest responding ones first. */
+async function rankDownloadUrls(urls) {
+  if (!Array.isArray(urls) || urls.length <= 1) return urls || [];
+  const results = await Promise.all(urls.map((url, index) => probeDownloadUrl(url).then((result) => ({ ...result, index }))));
+  results.sort((a, b) => (a.ok === b.ok ? a.ms - b.ms : (a.ok ? -1 : 1)) || a.index - b.index);
+  log('updater', `route probe: ${results.map((r) => { try { return `${new URL(r.url).host}=${r.ok ? r.ms + 'ms' : 'fail'}`; } catch { return '?'; } }).join(', ')}\n`);
+  return results.map((r) => r.url);
 }
 
 async function downloadUpdate() {
@@ -478,14 +504,15 @@ async function downloadUpdate() {
   fs.mkdirSync(updatesDir, { recursive: true });
   const finalPath = path.join(updatesDir, 'pending-update.zip');
   const errors = [];
-  const urls = updateDownloadUrls(manifest);
+  if (mainWindow) mainWindow.webContents.send('fishagent:updater:progress', { phase: 'connecting', received: 0, total: expectedSize, percent: 0, source: '', route: '测速选择线路…' });
+  const urls = await rankDownloadUrls(updateDownloadUrls(manifest));
   for (let index = 0; index < urls.length; index += 1) {
     const url = urls[index];
     const tmpPath = `${finalPath}.part`;
     try {
       log('updater', `download attempt ${index + 1}/${urls.length}: ${url}\n`);
       if (mainWindow) mainWindow.webContents.send('fishagent:updater:progress', { phase: 'connecting', received: 0, total: expectedSize, percent: 0, source: url, route: `${index + 1}/${urls.length}` });
-      const response = await fetchWithTimeout(url, 20000);
+      const response = await fetchWithTimeout(url, 12000);
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
       const total = Number(response.headers.get('content-length')) || expectedSize;
       const hash = crypto.createHash('sha256');
