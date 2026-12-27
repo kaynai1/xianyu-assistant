@@ -1,7 +1,7 @@
 // FishAgent portable Windows desktop shell.
 // Starts bundled PostgreSQL, Redis, local S3/gateway (Go), API and Worker, then shows the console window.
 const { app, BrowserWindow, dialog, shell, Menu, ipcMain, safeStorage, Tray, Notification, nativeImage, clipboard } = require('electron');
-const { spawn, execFile, spawnSync } = require('node:child_process');
+const { spawn, execFile, execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
@@ -220,7 +220,37 @@ async function waitPostgresReady(pgBin, env, timeoutMs = 60000) {
     if (r.code === 0 && r.stdout.trim() === '1') return;
     await sleep(500);
   }
-  throw new Error('PostgreSQL 启动超时');
+  let detail = '';
+  try { detail = fs.readFileSync(path.join(logsDir, 'postgres.log'), 'utf8').slice(-800).trim(); } catch { /* ignore */ }
+  const adminRefused = /administrative permissions|不能以管理员|管理员身份|admin/i.test(detail);
+  let hint = '';
+  if (adminRefused) hint = '\n\n原因：PostgreSQL 不能以管理员身份运行。请右键「咸鱼助手.exe」→ 属性 → 兼容性，取消勾选「以管理员身份运行此程序」，或改用普通 Windows 账户启动。';
+  else if (isProcessElevated()) hint = '\n\n提示：检测到软件正以管理员权限运行，PostgreSQL 数据库通常不允许在管理员权限下启动，建议以普通权限运行。';
+  throw new Error('PostgreSQL 启动超时' + (detail ? '\n\nPostgreSQL 日志：\n' + detail + hint : hint));
+}
+
+let postgresStartedDeElevated = false;
+
+function isProcessElevated() {
+  try {
+    const out = execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'whoami.exe'), ['/groups'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+    return /S-1-16-(12288|16384)/.test(out);
+  } catch { return false; }
+}
+
+/** PostgreSQL refuses to run under an elevated (administrator) token on Windows. When the whole app was started elevated, launch only postgres.exe through a restricted (standard-user) token. */
+function startPostgresDeElevated(pgBin, pgData, env) {
+  const launcher = path.join(dataDir, 'start-postgres.cmd');
+  const exe = path.join(pgBin, 'postgres.exe');
+  const logFile = path.join(logsDir, 'postgres.log');
+  const content = `@echo off\r\n"${exe}" -D "${pgData}" -p ${PORTS.pg} -h 127.0.0.1 >> "${logFile}" 2>&1\r\n`;
+  fs.writeFileSync(launcher, content, 'utf8');
+  const runas = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'runas.exe');
+  log('shell', 'app is elevated; launching PostgreSQL with restricted non-admin token...\n');
+  const child = spawn(runas, ['/trustlevel:0x20000', `cmd.exe /c "${launcher}"`], { windowsHide: true, stdio: 'ignore', env });
+  child.on('error', (err) => log('shell', `postgres runas spawn error: ${err.message}\n`));
+  child.on('exit', (code) => log('shell', `postgres runas launcher exited code=${code}\n`));
+  postgresStartedDeElevated = true;
 }
 
 async function startServices() {
@@ -244,7 +274,11 @@ async function startServices() {
     log('shell', init.stdout + init.stderr + '\n');
     if (init.code !== 0) throw new Error('初始化 PostgreSQL 失败：' + (init.stderr || init.stdout).slice(-500));
   }
-  startChild('postgres', path.join(pgBin, 'postgres.exe'), ['-D', pgData, '-p', String(PORTS.pg), '-h', '127.0.0.1'], { env });
+  if (isProcessElevated()) {
+    startPostgresDeElevated(pgBin, pgData, env);
+  } else {
+    startChild('postgres', path.join(pgBin, 'postgres.exe'), ['-D', pgData, '-p', String(PORTS.pg), '-h', '127.0.0.1'], { env });
+  }
   await waitPostgresReady(pgBin, env, 60000);
 
   // ensure database exists
@@ -297,9 +331,20 @@ function killTree(child) {
 
 async function stopServices() {
   const pg = children.get('postgres');
-  if (pg) {
+  if (pg || postgresStartedDeElevated) {
+    const pgData = path.join(dataDir, 'pgdata');
     const pgCtl = path.join(runtimeDir, 'pgsql', 'bin', 'pg_ctl.exe');
-    await runOnce(pgCtl, ['-D', path.join(dataDir, 'pgdata'), '-m', 'fast', 'stop'], { timeout: 15000 });
+    await runOnce(pgCtl, ['-D', pgData, '-m', 'fast', 'stop'], { timeout: 15000 });
+    if (postgresStartedDeElevated) {
+      try {
+        const pidFile = path.join(pgData, 'postmaster.pid');
+        if (fs.existsSync(pidFile)) {
+          const pid = parseInt(fs.readFileSync(pidFile, 'utf8').split(/\r?\n/)[0], 10);
+          if (Number.isFinite(pid) && pid > 0) await new Promise((resolve) => execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve()));
+        }
+      } catch { /* ignore */ }
+      postgresStartedDeElevated = false;
+    }
   }
   const list = [...children.entries()];
   children.clear();

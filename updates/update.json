@@ -1,11 +1,11 @@
 {
-  "version": "1.1.18",
-  "publishedAt": "2026-12-27T09:27:23.780Z",
-  "notes": "咸鱼助手 v1.1.18 更新：\n• 优化国内更新下载速度：下载前并行测速所有线路（jsDelivr 国内节点、gh-proxy、ghproxy、ghfast、直连），优先使用响应最快的线路，失败自动切换下一条；连接超时由 20 秒缩短为 12 秒，慢线路不再长时间卡住\n• 新增咸鱼助手官网与下载页（docs/），提供完整包与更新包的国内加速下载线路",
+  "version": "1.1.19",
+  "publishedAt": "2026-12-27T10:41:20.491Z",
+  "notes": "咸鱼助手 v1.1.19 更新：\n• 修复 Windows 管理员（Administrator）账户下首次启动报「PostgreSQL 启动超时」：检测到软件以管理员权限运行时，自动改用受限普通用户令牌启动内置 PostgreSQL（PostgreSQL 不允许以管理员身份运行）；其他服务保持不变\n• 启动失败提示中附带 PostgreSQL 日志尾部与明确原因，便于排查\n• 同时改进直接点「安装版」的体验",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.18.zip",
-    "size": 1162978,
-    "sha256": "6b769917987467d18eb97e64daa3dbbdc19c181af654b0e151b1e167370ac6e6",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.18/xianyu-assistant-update-1.1.18.zip"
+    "fileName": "xianyu-assistant-update-1.1.19.zip",
+    "size": 1163910,
+    "sha256": "9d43da885d913ccfcbdbd8ce2d1c0761d6bd34ba5af3db9b944cd13c73b472ea",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.19/xianyu-assistant-update-1.1.19.zip"
   }
 }
