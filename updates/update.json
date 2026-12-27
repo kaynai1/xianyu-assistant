@@ -1,11 +1,11 @@
 {
-  "version": "1.1.19",
-  "publishedAt": "2026-12-27T10:41:20.491Z",
-  "notes": "咸鱼助手 v1.1.19 更新：\n• 修复 Windows 管理员（Administrator）账户下首次启动报「PostgreSQL 启动超时」：检测到软件以管理员权限运行时，自动改用受限普通用户令牌启动内置 PostgreSQL（PostgreSQL 不允许以管理员身份运行）；其他服务保持不变\n• 启动失败提示中附带 PostgreSQL 日志尾部与明确原因，便于排查\n• 同时改进直接点「安装版」的体验",
+  "version": "1.1.20",
+  "publishedAt": "2026-12-27T11:00:14.625Z",
+  "notes": "咸鱼助手 v1.1.20 更新：\n• 修复 1.1.19 安装包/完整包漏打包 undici/lib/web/fetch/data-url.js 导致启动时报「等待 http://127.0.0.1:28766/healthz 超时 (fetch failed)」的问题（重新打包后已核对全部文件齐全）\n• 保留 1.1.19 的管理员账户 PostgreSQL 受限令牌启动修复",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.19.zip",
-    "size": 1163910,
-    "sha256": "9d43da885d913ccfcbdbd8ce2d1c0761d6bd34ba5af3db9b944cd13c73b472ea",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.19/xianyu-assistant-update-1.1.19.zip"
+    "fileName": "xianyu-assistant-update-1.1.20.zip",
+    "size": 1163911,
+    "sha256": "d2308042fa8fbccffd96b446f50d9ca3b7bf43aaea6971668c2286c29c4288bf",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.20/xianyu-assistant-update-1.1.20.zip"
   }
 }
