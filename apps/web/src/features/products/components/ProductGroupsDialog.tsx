@@ -24,7 +24,7 @@ export function ProductGroupsDialog({ groups, selectedCount = 0, accountNames, b
       </div>
       <p className="product-groups-hint">把不同账号上架的同一款商品分到一组。之后在「编辑」或「重发更新」里勾选其他账号同步时，会<strong>优先按分组</strong>找到对应账号上的同款商品，找不到再按原标题匹配。</p>
       <div className="product-groups-create">
-        <InputField fieldClassName="product-groups-name-field" type="text" value={name} maxLength={50} onChange={(event) => setName(event.target.value)} placeholder="输入分组名称，例如：飞牛NAS永久域名" aria-label="分组名称" />
+        <InputField fieldClassName="product-groups-name-field" type="text" value={name} maxLength={50} onChange={(event) => setName(event.target.value)} placeholder="输入分组名称，例如：同款蓝牙耳机" aria-label="分组名称" />
         <button className="btn primary" type="button" disabled={!canCreate} onClick={async () => { await onCreate(name.trim()); setName(''); }}>{busy ? '保存中…' : `用已勾选的 ${selectedCount} 件商品新建分组`}</button>
       </div>
       {selectedCount === 0 && <p className="product-groups-tip">先在商品列表左侧勾选同款的几件商品（可切到「全部账号」视图），再回到这里命名并创建分组。</p>}
