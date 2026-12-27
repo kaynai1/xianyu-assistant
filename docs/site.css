@@ -2345,3 +2345,11 @@ body::before {
 }
 .xy-mirrors { margin-top: 10px; }
 .xy-mirrors .dl-row { background: rgba(108, 92, 231, .06); }
+
+/* Real screenshots */
+.xy-real-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.xy-real-shot { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.xy-real-shot.wide { grid-column: 1 / -1; }
+.xy-real-shot img { width: 100%; height: auto; display: block; border-radius: 18px; box-shadow: var(--shadow-shot); background: #f5f3fd; }
+.xy-real-shot figcaption { color: var(--muted); font-size: 12.5px; text-align: center; }
+@media (max-width: 760px) { .xy-real-shots { grid-template-columns: 1fr; } }
