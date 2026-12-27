@@ -261,6 +261,7 @@ function describeFailure(result: MtopResult): string {
   const message = (result.message ?? '').trim();
   if (/FAIL_SYS_USER_VALIDATE|RGV587/i.test(message)) return '闲鱼要求安全验证，请先到「账号管理」完成验证后重试';
   if (result.errorCode === 'CREDENTIAL_MISSING' || result.errorCode === 'SESSION_EXPIRED' || result.errorCode === 'MTOP_TOKEN_MISSING' || result.errorCode === 'MTOP_TOKEN_EXPIRED') return '闲鱼登录态已失效，请先到「账号管理」重新登录该账号';
+  if (/FAIL_BIZ_STRONG_VALID_VERIFY_INFO|未签署相关认证协议/.test(message + ' ' + (result.errorCode ?? ''))) return '闲鱼要求先签署认证/服务协议：请用该账号打开闲鱼 App，手动发布一次同类商品并按提示签署协议或完成认证（如实名/人脸），完成后回到这里点「继续发布」重试';
   if (/无权限|USER_UNAUTHORIZED/i.test(message)) return '闲鱼拒绝了本次下架（无权限）';
   if (message) return message.slice(0, 140);
   return result.errorCode ?? '未知错误';

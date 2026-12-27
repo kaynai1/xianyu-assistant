@@ -1,5 +1,5 @@
 import { AccountContextState } from '../../../app/AccountContextState';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import type { AccountsApi } from '../../accounts/api';
 import { useAccountContext } from '../../../app/account-context';
 import { createMockProductsApi, type ProductsApi } from '../api';
@@ -56,15 +56,31 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
   })), [accounts]);
   const controller = useProductsController({ api, initialFilters: { accountId: scopedAccountId, sortBy: 'xianyuOrder', sortOrder: 'asc' } });
   const [listAccountId, setListAccountId] = useState<string | undefined>(scopedAccountId);
+  const scopeInitializedRef = useRef(false);
+  // With several bound accounts, show all accounts' products by default instead of only the current account.
+  useEffect(() => {
+    if (scopeInitializedRef.current || accountsLoading) return;
+    scopeInitializedRef.current = true;
+    if (accounts.length > 1) {
+      setListAccountId(undefined);
+      controller.setFilters((previous) => ({ ...previous, accountId: undefined, page: 1 }));
+    }
+  }, [accountsLoading, accounts.length, controller]);
   const accountNames = useMemo(() => Object.fromEntries(accounts.map((account) => [account.id, account.displayName || account.sellerRef || account.id])), [accounts]);
   function changeAccountScope(value: string) {
     const next = value === '__all__' ? undefined : value;
+    scopeInitializedRef.current = true;
     setListAccountId(next);
     setSelectedProductIds([]);
     closeSecondaryOverlays();
     controller.closeProduct();
     controller.closeXianyuDetail();
     controller.setFilters((previous) => ({ ...previous, accountId: next, page: 1 }));
+    // Switching to another account auto-syncs its listings so its products appear without a manual sync click.
+    const targetAccount = next ? accounts.find((account) => account.id === next) : undefined;
+    if (targetAccount && targetAccount.enabled !== false && targetAccount.status !== 'disabled' && targetAccount.status !== 'expired') {
+      void controller.syncFromXianyu(next as string).then((ok) => { if (!ok) setSyncToast('该账号同步闲鱼失败，请检查登录状态后重试'); });
+    }
   }
   const [drawer, setDrawer] = useState<{ mode: 'create' | 'edit'; product?: NonNullable<typeof controller.detail.data> } | null>(null);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
@@ -232,7 +248,12 @@ function AccountProductsPage({ api: providedApi, automationApi: providedAutomati
   return (
     <section className="page-stack products-domain" data-products-domain>
       <article className="card panel products-panel">
-        <ProductToolbar currentAccount={currentAccount} accounts={accounts} accountScope={listAccountId ?? '__all__'} onAccountScopeChange={changeAccountScope} onOpenGroups={openGroups} onPolishAll={() => setPolishAllConfirm(true)} polishingAll={polishAllBusy} contextLoading={accountsLoading} contextError={accountsError} contextMissing={contextMissing} filters={controller.filters} phase={controller.state.phase} syncing={controller.mutation.phase === 'saving'} selectedCount={selectedProductIds.length} onKeywordChange={controller.setKeyword} onStatusChange={(status) => controller.setFilters((previous) => ({ ...previous, status, page: 1 }))} onRefresh={controller.reload} onSync={() => { if (currentAccountId) void controller.syncFromXianyu(currentAccountId); }} onCreate={() => { if (!currentAccountId) return; openProductEditor({ mode: 'create' }); }} onChooseAccount={() => { window.history.pushState({}, '', buildAccountsReauthorizePath()); window.dispatchEvent(new PopStateEvent('popstate')); }} onBatchConfigure={listAccountId ? openBatchAutomation : undefined} />
+        <ProductToolbar currentAccount={currentAccount} accounts={accounts} accountScope={listAccountId ?? '__all__'} onAccountScopeChange={changeAccountScope} onOpenGroups={openGroups} onPolishAll={() => setPolishAllConfirm(true)} polishingAll={polishAllBusy} contextLoading={accountsLoading} contextError={accountsError} contextMissing={contextMissing} filters={controller.filters} phase={controller.state.phase} syncing={controller.mutation.phase === 'saving'} selectedCount={selectedProductIds.length} onKeywordChange={controller.setKeyword} onStatusChange={(status) => controller.setFilters((previous) => ({ ...previous, status, page: 1 }))} onRefresh={controller.reload} onSync={() => {
+            const eligibleAccounts = accounts.filter((account) => account.enabled !== false && account.status !== 'disabled' && account.status !== 'expired');
+            const targets = listAccountId ? [listAccountId] : eligibleAccounts.map((account) => account.id);
+            if (targets.length === 0 && currentAccountId) targets.push(currentAccountId);
+            void controller.syncFromXianyuAccounts(targets).then((ok) => { if (!ok) setSyncToast('部分账号同步闲鱼失败，请检查账号登录状态后重试'); });
+          }} onCreate={() => { if (!currentAccountId) return; openProductEditor({ mode: 'create' }); }} onChooseAccount={() => { window.history.pushState({}, '', buildAccountsReauthorizePath()); window.dispatchEvent(new PopStateEvent('popstate')); }} onBatchConfigure={listAccountId ? openBatchAutomation : undefined} />
         {controller.state.phase === 'success' && pageData && <ProductTable products={products} page={pageData.page} totalPages={pageData.totalPages} total={pageData.total} sortBy={controller.filters.sortBy ?? 'xianyuOrder'} sortOrder={controller.filters.sortOrder ?? 'asc'} onSortChange={(sortBy, sortOrder) => controller.setFilters((previous) => ({ ...previous, sortBy, sortOrder, page: 1 }))} onPageChange={(page) => controller.setFilters((previous) => ({ ...previous, page }))} onOpen={openProduct} onOpenXianyuDetail={openXianyuDetail} onOpenKnowledgeBase={openKnowledgeBase} selectedIds={selectedProductIds} onToggleSelected={(productId) => setSelectedProductIds((previous) => previous.includes(productId) ? previous.filter((id) => id !== productId) : [...previous, productId])} onToggleAll={(checked) => setSelectedProductIds(checked ? products.map((product) => product.id) : [])} onOpenAutomation={(productId) => { setAutomationNotice(null); openAutomation(productId); }} automationSummary={(product) => automationSummaries[product.id] ?? { label: '读取中...', detail: '正在读取规则', tone: 'muted' }} onToggleAutoReply={(product, enabled) => { setAutoReplyPendingId(product.id); void controller.setAutoReplyEnabled(product, enabled).finally(() => setAutoReplyPendingId((current) => current === product.id ? undefined : current)); }} autoReplyPendingId={autoReplyPendingId} onOfflineProduct={(product) => setLifecycleConfirm({ action: 'offline', product })} onDeleteProduct={(product) => setLifecycleConfirm({ action: 'delete', product })} onEditProduct={(product) => { controller.clearMutation(); setEditSyncProduct(product); }} onRepublishProduct={(product) => { controller.clearMutation(); setRepublishProduct(product); }} onPolishProduct={(product) => { void controller.polishProducts(product.accountId, [product.id]).then((outcome) => setLifecycleToast({ message: outcome.message, tone: outcome.ok ? 'success' : 'error' })); }} accountNames={listAccountId ? undefined : accountNames} />}
         <ProductListStateView phase={controller.state.phase} error={controller.state.error} onRetry={controller.reload} accountSelectionRequired={contextMissing} />
       </article>

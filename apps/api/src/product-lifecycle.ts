@@ -208,6 +208,7 @@ function describeItemError(code: unknown, message: unknown): string {
   const normalized = String(code ?? '').trim();
   if (/ITEM_NOT_EXISTED/i.test(normalized)) return '商品不存在或已被删除，请先同步闲鱼';
   if (/FAIL_SYS_USER_VALIDATE|RGV587/i.test(text)) return '闲鱼要求安全验证，请先到「账号管理」完成验证后重试';
+  if (/FAIL_BIZ_STRONG_VALID_VERIFY_INFO|未签署相关认证协议/.test(text + ' ' + normalized)) return '闲鱼要求先签署认证/服务协议：请用该账号打开闲鱼 App，手动发布一次同类商品并按提示签署协议或完成认证（如实名/人脸），完成后回到这里点「继续发布」重试';
   if (/IDLE_USER_UNAUTHORIZED|PERMISSION_DENIED/i.test(normalized) || /无权限/.test(text)) return '闲鱼拒绝了本次操作（无权限），该账号当前无法在网页端执行此操作';
   if (text) return text.slice(0, 120);
   if (normalized && !/^BATCH_ITEM/i.test(normalized)) return normalized;
@@ -218,6 +219,7 @@ function describeFailure(response: MtopResult): string {
   const message = (response.message ?? '').trim();
   if (/FAIL_SYS_USER_VALIDATE|RGV587/i.test(message)) return '闲鱼要求安全验证，请先到「账号管理」完成验证后重试';
   if (response.errorCode === 'CREDENTIAL_MISSING' || response.errorCode === 'SESSION_EXPIRED' || response.errorCode === 'MTOP_TOKEN_MISSING' || response.errorCode === 'MTOP_TOKEN_EXPIRED') return '闲鱼登录态已失效，请先到「账号管理」重新登录该账号';
+  if (/FAIL_BIZ_STRONG_VALID_VERIFY_INFO|未签署相关认证协议/.test(message + ' ' + (response.errorCode ?? ''))) return '闲鱼要求先签署认证/服务协议：请用该账号打开闲鱼 App，手动发布一次同类商品并按提示签署协议或完成认证（如实名/人脸），完成后回到这里点「继续发布」重试';
   if (message) return message.slice(0, 120);
   return response.errorCode ?? '未知错误';
 }
