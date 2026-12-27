@@ -1,11 +1,11 @@
 {
-  "version": "1.1.20",
-  "publishedAt": "2026-12-27T11:00:14.625Z",
-  "notes": "咸鱼助手 v1.1.20 更新：\n• 修复 1.1.19 安装包/完整包漏打包 undici/lib/web/fetch/data-url.js 导致启动时报「等待 http://127.0.0.1:28766/healthz 超时 (fetch failed)」的问题（重新打包后已核对全部文件齐全）\n• 保留 1.1.19 的管理员账户 PostgreSQL 受限令牌启动修复",
+  "version": "1.1.21",
+  "publishedAt": "2026-12-27T11:34:14.754Z",
+  "notes": "咸鱼助手 v1.1.21 更新：\n• 管理员账户下启动时不再弹出黑色命令行窗口：内置 PostgreSQL 改由隐藏的 VBScript 以受限普通权限静默启动，仅后台运行，桌面只显示咸鱼助手主窗口\n• 保留 v1.1.20 的 data-url.js 修复与 v1.1.19 的管理员账户启动修复",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.20.zip",
-    "size": 1163911,
-    "sha256": "d2308042fa8fbccffd96b446f50d9ca3b7bf43aaea6971668c2286c29c4288bf",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.20/xianyu-assistant-update-1.1.20.zip"
+    "fileName": "xianyu-assistant-update-1.1.21.zip",
+    "size": 1164048,
+    "sha256": "f0f62e875aa3f561114a01384a90b71e3aee4cd97eb1483d5b4dcbff144dd77e",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.21/xianyu-assistant-update-1.1.21.zip"
   }
 }

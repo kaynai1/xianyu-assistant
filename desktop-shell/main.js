@@ -238,16 +238,18 @@ function isProcessElevated() {
   } catch { return false; }
 }
 
-/** PostgreSQL refuses to run under an elevated (administrator) token on Windows. When the whole app was started elevated, launch only postgres.exe through a restricted (standard-user) token. */
+/** PostgreSQL refuses to run under an elevated (administrator) token on Windows. When the whole app was started elevated, launch only postgres.exe through a restricted (standard-user) token — hidden via a VBScript launcher so no cmd window stays open. */
 function startPostgresDeElevated(pgBin, pgData, env) {
-  const launcher = path.join(dataDir, 'start-postgres.cmd');
-  const exe = path.join(pgBin, 'postgres.exe');
+  const vbsPath = path.join(dataDir, 'start-postgres.vbs');
+  const pgExe = path.join(pgBin, 'postgres.exe');
   const logFile = path.join(logsDir, 'postgres.log');
-  const content = `@echo off\r\n"${exe}" -D "${pgData}" -p ${PORTS.pg} -h 127.0.0.1 >> "${logFile}" 2>&1\r\n`;
-  fs.writeFileSync(launcher, content, 'utf8');
+  const inner = `cmd.exe /c ""${pgExe}" -D "${pgData}" -p ${PORTS.pg} -h 127.0.0.1 >> "${logFile}" 2>&1"`;
+  const vbsQuote = (value) => '"' + String(value).replaceAll('"', '""') + '"';
+  fs.writeFileSync(vbsPath, `Set sh = CreateObject("WScript.Shell")\r\nsh.Run ${vbsQuote(inner)}, 0, False\r\n`, 'utf8');
+  try { fs.rmSync(path.join(dataDir, 'start-postgres.cmd'), { force: true }); } catch { /* ignore */ }
   const runas = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'runas.exe');
-  log('shell', 'app is elevated; launching PostgreSQL with restricted non-admin token...\n');
-  const child = spawn(runas, ['/trustlevel:0x20000', `cmd.exe /c "${launcher}"`], { windowsHide: true, stdio: 'ignore', env });
+  log('shell', 'app is elevated; launching PostgreSQL hidden with restricted non-admin token...\n');
+  const child = spawn(runas, ['/trustlevel:0x20000', `wscript.exe "${vbsPath}"`], { windowsHide: true, stdio: 'ignore', env });
   child.on('error', (err) => log('shell', `postgres runas spawn error: ${err.message}\n`));
   child.on('exit', (code) => log('shell', `postgres runas launcher exited code=${code}\n`));
   postgresStartedDeElevated = true;
