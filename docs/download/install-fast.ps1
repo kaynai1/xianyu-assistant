@@ -1,10 +1,10 @@
 ﻿$ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
-$Version = '1.1.19'
+$Version = '1.1.20'
 $FileName = "xianyu-assistant-setup-$Version.exe"
-$Total = 339114224
+$Total = 339183328
 $ChunkSize = 12582912
-$Sha = 'd462b5087ce4b7776ce1ebbcb7c85121d929d035fbbf1578211b7f5712db4b29'
+$Sha = '5e1f2fcd304baf1c3a45471c8187b21dac373cb8fea46e0bf31f31ef52cfc970'
 $Count = [int][math]::Ceiling($Total / $ChunkSize)
 $Dir = Join-Path $env:USERPROFILE "Downloads\xianyu-setup-$Version"
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
