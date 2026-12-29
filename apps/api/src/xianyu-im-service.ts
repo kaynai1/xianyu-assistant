@@ -1189,6 +1189,7 @@ export class XianyuImService {
         || normalizedCode === 'PRODUCT_AUTO_REPLY_DISABLED'
         || normalizedCode === 'PRODUCT_AUTO_REPLY_BEFORE_ENABLE'
       ) return;
+      if (/fetch failed|network|socket hang up|ECONNRESET|ETIMEDOUT|ECONNREFUSED/i.test(normalizedCode)) return; // transient local network issue, do not degrade account
       if (isAccountProxyError(error)) {
         void this.accountProxy?.recordRuntimeTransportOutcome({ adminId, accountId, ok: false, errorCode: error.code, errorMessage: error.message });
       }

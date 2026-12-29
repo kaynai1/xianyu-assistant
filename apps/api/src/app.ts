@@ -799,6 +799,7 @@ async function markXianyuAccountFailure(store: Store, adminId: string, accountId
       await store.recordAccountRisk({ adminId, accountId, code: input.errorCode ?? 'ACCOUNT_VALIDATION_REQUIRED', source: input.source ?? 'xianyu', recoveryRequest: input.recoveryRequest, expectedGeneration: input.expected?.generation });
       return;
     }
+    if (classification.kind === 'degraded' && /fetch failed|network|socket|ECONN|ETIMEDOUT|aborted/i.test(String(input.message ?? ''))) return; // transient connectivity, not account health
     const status = classification.accountStatus!;
     if (classification.kind === 'reauth_required') {
       if (!input.expected) return;
@@ -1321,14 +1322,26 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
       // pagination for the UI. Re-running the external upsert on later
       // pages would stamp every conversation with a fresh updated_at and
       // invalidate the opaque cursor issued by the previous page.
-      try { await xianyuIm.listConversations(authContext.admin.id, query.accountId, undefined, query.limit); }
-      catch { /* preserve locally persisted conversations when the external session is unavailable */ }
+      try {
+        await Promise.race([
+          xianyuIm.listConversations(authContext.admin.id, query.accountId, undefined, query.limit).catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 8000)),
+        ]);
+      } catch { /* preserve locally persisted conversations when the external session is unavailable */ }
     } else if (query.accountId && refreshMode === 'background') {
       // Serve the local index immediately. The external head refresh is
       // intentionally detached so opening the route is not blocked by IM
       // login/token/profile latency; the UI's local reconciliation picks up
       // the upserts on its next cycle.
       void xianyuIm.listConversations(authContext.admin.id, query.accountId, undefined, query.limit).catch(() => undefined);
+    } else if (!query.accountId && refreshMode !== 'local') {
+      // 「全部账号」视图同样刷新每个已登录账号的会话，把各账号的会话同步进本地库。
+      try {
+        const scoped = (await runtime.store.listAccounts(authContext.admin.id, { page: 1, pageSize: 100 })).items.filter((account) => account.status !== 'disabled' && account.status !== 'expired' && !account.riskEpisode);
+        const tasks = scoped.map((account) => xianyuIm.listConversations(authContext.admin.id, account.id, undefined, query.limit).catch(() => undefined));
+        if (refreshMode === 'await') await Promise.race([Promise.all(tasks), new Promise((resolve) => setTimeout(resolve, 8000))]);
+        else void Promise.all(tasks);
+      } catch { /* keep locally persisted conversations */ }
     }
     const result = await messages.listConversations(authContext.admin.id, query);
     return { statusCode: 200, body: success(ctx, result).body };

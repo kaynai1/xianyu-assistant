@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ProductFormErrors } from '../validation';
 import { inferProductCategory, inferProductSpecs, type ProductPublishFormValues, type ProductPublishSpecOption, type ProductPublishSpecPreview } from '../product-publish';
 import type { ProductPublishPreviewVM } from '../api';
@@ -40,6 +40,7 @@ export function ProductPublishForm({ values, errors, disabled, optimizing, offic
       setLocMessage('自动识别地址失败，请在下方选择省份并补充城市/区县，或直接手动填写。');
     } finally { setLocBusy(false); }
   }
+  useEffect(() => { if (!disabled && !values.location.trim()) void detectLocation(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const errorPrefix = useId();
   const errorId = (key: string) => `${errorPrefix}-${key}-error`;
   const category = inferProductCategory(values.title, values.description);

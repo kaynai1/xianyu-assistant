@@ -590,7 +590,12 @@ export function createProductsApi(transport: ProductsApiTransport): ProductsApi 
       form.set('postageMode', input.postageMode);
       form.set('postageMinor', input.postageMinor === undefined ? '' : String(input.postageMinor));
       if (typeof input.location === 'string') {
-        if (input.location.trim()) form.set('location', JSON.stringify({ poiName: input.location.trim() }));
+        const label = input.location.trim();
+        if (label) {
+          const parts = label.split(/[\s,，]+/u).map((part) => part.trim()).filter(Boolean);
+          const payload = parts.length >= 3 ? { province: parts[0], city: parts[1], area: parts[2], poiName: label } : parts.length === 2 ? { province: parts[0], city: parts[1] } : { poiName: label };
+          form.set('location', JSON.stringify(payload));
+        }
       } else if (input.location) {
         form.set('location', JSON.stringify(input.location));
       }
