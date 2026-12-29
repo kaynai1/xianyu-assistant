@@ -287,7 +287,7 @@ function buildPublishPayload(input: ProductPublishInput, images: Array<{ url: st
       ...(location.cainiaoDivision ? { cainiaoDivision: location.cainiaoDivision } : {}),
       ...(location.city ? { city: location.city } : {}),
       ...(location.divisionId ? { divisionId: location.divisionId } : {}),
-      ...(location.latitude !== undefined || location.longitude !== undefined ? { gps: `${location.latitude ?? 0},${location.longitude ?? 0}` } : {}),
+      ...(location.latitude !== undefined || location.longitude !== undefined ? { gps: `${location.longitude ?? 0},${location.latitude ?? 0}` } : {}),
       ...(location.poiId ? { poiId: location.poiId } : {}),
       ...(location.poiName ? { poiName: location.poiName } : {}),
       ...(location.province ? { prov: location.province } : {}),

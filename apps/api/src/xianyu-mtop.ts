@@ -214,6 +214,29 @@ export class XianyuMtopClient {
     return { success: result.success, accountInvalid: result.accountInvalid, errorCode: result.errorCode, message: result.message, buyerDisplayName: displayName, buyerAvatarUrl: avatarUrl };
   }
 
+  /** Fetch the account's Xianyu publish POI/address list (same source as 闲鱼 App 的「所在位置」). */
+  async fetchLocalPois(adminId: string, accountId: string, location?: { longitude?: number; latitude?: number }): Promise<{ success: boolean; errorCode?: string; message?: string; addresses: Array<Record<string, unknown>> }> {
+    const longitude = Number.isFinite(location?.longitude) ? Number(location!.longitude) : 121.4737;
+    const latitude = Number.isFinite(location?.latitude) ? Number(location!.latitude) : 31.2304;
+    const result = await this.callApi(adminId, accountId, 'mtop.taobao.idle.local.poi.get', '1.0', { longitude, latitude }, { spm_cnt: 'a21ybx.publish.0.0' });
+    if (!result.success) return { success: false, errorCode: result.errorCode, message: result.message, addresses: [] };
+    const data = recordAt(result.response, ['data']);
+    const common = Array.isArray(data?.commonAddresses) ? data!.commonAddresses : [];
+    const selected = data?.selectedPoi && typeof data.selectedPoi === 'object' && !Array.isArray(data.selectedPoi) ? [data.selectedPoi] : [];
+    const raw = [...selected, ...common].filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object' && !Array.isArray(item)));
+    const seen = new Set<string>();
+    const addresses: Array<Record<string, unknown>> = [];
+    for (const item of raw) {
+      const divisionId = String(item.divisionId ?? item.division_id ?? '').trim();
+      const poiId = String(item.poiId ?? item.poi_id ?? '').trim();
+      const key = divisionId + '|' + poiId;
+      if (!divisionId || seen.has(key)) continue;
+      seen.add(key);
+      addresses.push(item);
+    }
+    return { success: true, addresses };
+  }
+
   async uploadChatImage(adminId: string, accountId: string, filename: string, contentType: string, data: Buffer): Promise<XianyuChatImageUploadResult> {
     const api = 'stream-upload.goofish.com/api/upload.api';
     const startedAt = new Date().toISOString();

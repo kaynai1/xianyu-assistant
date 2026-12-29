@@ -77,7 +77,7 @@ export function buildPublishRequest(accountId: string, primaryAccountId: string,
     originalPriceMinor: yuanToMinor(values.originalPriceYuan),
     postageMode: values.postageMode,
     postageMinor: yuanToMinor(values.postageYuan),
-    location: values.location.trim() || undefined,
+    location: values.locationAddress ?? (values.location.trim() || undefined),
     specOverrides: accountId === primaryAccountId ? values.specOverrides : undefined,
     attachments: values.attachments,
   };

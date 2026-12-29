@@ -211,7 +211,7 @@ export function useProductsController(options: { api?: ProductsApi; initialFilte
           originalPriceMinor: yuanToMinor(values.originalPriceYuan),
           postageMode: values.postageMode,
           postageMinor: yuanToMinor(values.postageYuan),
-          location: values.location.trim() || undefined,
+          location: values.locationAddress ?? (values.location.trim() || undefined),
           // Official spec overrides were picked from the current account's preview; other accounts use their own recommendation.
           specOverrides: accountId === primaryAccountId ? values.specOverrides : undefined,
           attachments: values.attachments,

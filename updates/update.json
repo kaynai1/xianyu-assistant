@@ -1,11 +1,11 @@
 {
-  "version": "1.1.25",
-  "publishedAt": "2026-12-29T12:15:10.589Z",
-  "notes": "咸鱼助手 v1.1.25 更新：\n• 修复发布宝贝所在地报 INVALID_MAP_LOCATION：现在会把地址拆分成省/市/区/地点结构化提交；自动识别地址更准确，打开发布页时如果所在地为空会自动识别填入\n• 修复「全部账号」在线聊天只显示当前登录账号会话/一直加载：全部账号视图现在会同步所有已登录账号的会话到本地；刷新会话最长等待 8 秒，不会一直卡骨架屏\n• 账号健康：网络瞬时失败（fetch failed/超时/连接重置等）不再把账号标成「部分功能异常」；登录/校验成功清理历史异常信号",
+  "version": "1.1.26",
+  "publishedAt": "2026-12-29T12:28:07.314Z",
+  "notes": "咸鱼助手 v1.1.26 更新：\n• 修复发布所在地 INVALID_MAP_LOCATION：改用闲鱼发布地址接口 mtop.taobao.idle.local.poi.get 读取账号的闲鱼常用地址（带行政区划 divisionId、经纬度），打开发布页自动选中并填入，可在「选择闲鱼常用地址」下拉框切换，发布时按闲鱼要求提交结构化 itemAddrDTO（省/市/区/divisionId/gps）\n• 手动修改所在地文字会清除结构化地址并提示重新选择闲鱼常用地址",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.25.zip",
-    "size": 1167707,
-    "sha256": "10ba645e0dce5ebf231e5c32e1f3c0f9a69eb6b048973b5aef4cddf93fc3457c",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.25/xianyu-assistant-update-1.1.25.zip"
+    "fileName": "xianyu-assistant-update-1.1.26.zip",
+    "size": 1169070,
+    "sha256": "8ba5dc174d6b442f382fec645f22faeab4bd058d51a94a328658f72155d0eb86",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.26/xianyu-assistant-update-1.1.26.zip"
   }
 }

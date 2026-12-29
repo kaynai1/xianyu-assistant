@@ -2171,6 +2171,31 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
       return success(ctx, { ...published, product: toProductView(published.product) }, 201);
     });
   }
+  if (ctx.path === '/api/v1/products/publish/locations' && ctx.method === 'GET') {
+    const accountId = optionalString(ctx.query.accountId);
+    if (!accountId) throw new ServiceError(422, 'VALIDATION_FAILED', 'accountId is required');
+    const result = await runtime.xianyu.fetchLocalPois(authContext.admin.id, accountId);
+    if (!result.success) throw new ServiceError(502, 'XIANYU_LOCATION_FAILED', '读取闲鱼常用地址失败：' + (result.message || result.errorCode || '请稍后重试'));
+    const str = (v: unknown) => String(v ?? '').trim();
+    const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : undefined; };
+    const addresses = result.addresses.map((raw) => {
+      const poi = str(raw.poi ?? raw.poiName ?? raw.name);
+      const aoiId = str(raw.aoiId); const aoiName = str(raw.aoiName);
+      const poiId = str(raw.poiId ?? raw.aoiId ?? raw.id);
+      const longitude = num(raw.longitude ?? raw.lng ?? raw.lon); const latitude = num(raw.latitude ?? raw.lat);
+      return {
+        label: [str(raw.prov), str(raw.city), str(raw.area), poi].filter((v, i, arr) => v && arr.indexOf(v) === i).join(' '),
+        province: str(raw.prov), city: str(raw.city), area: str(raw.area),
+        divisionId: str(raw.divisionId ?? raw.division_id), cainiaoDivision: str(raw.cainiaoDivision),
+        poiId: poiId || aoiId, poiName: poi || aoiName, aoiId, aoiName,
+        ...(raw.addressType !== undefined ? { addressType: Number(raw.addressType) } : {}),
+        ...(longitude !== undefined ? { longitude } : {}), ...(latitude !== undefined ? { latitude } : {}),
+        ...(str(raw.gps) ? { gps: str(raw.gps) } : {}),
+        raw,
+      };
+    });
+    return success(ctx, { addresses });
+  }
   if (ctx.path === '/api/v1/products/publish/preview' && ctx.method === 'POST') {
     const accountId = optionalString(ctx.body.accountId);
     return mutation(runtime, ctx, authContext, accountId, async () => {

@@ -1,4 +1,5 @@
 import type { ProductPublishImageMeta, ProductPublishMeta, ProductVM } from './types';
+import type { ProductPublishLocation } from './api';
 
 export type PublishAttachment = ProductPublishImageMeta & {
   id: string;
@@ -61,6 +62,8 @@ export type ProductPublishFormValues = {
   postageMode: ProductPostageMode;
   postageYuan: string;
   location: string;
+  /** Structured Xianyu POI address selected from the account's saved addresses (required by Xianyu publish). */
+  locationAddress?: ProductPublishLocation;
   attachments: PublishAttachment[];
   specOverrides?: ProductPublishSpecOverride[];
 };
