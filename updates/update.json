@@ -1,11 +1,11 @@
 {
-  "version": "1.1.23",
-  "publishedAt": "2026-12-29T11:47:53.747Z",
-  "notes": "咸鱼助手 v1.1.23 更新：\n• 修复账号反复显示「部分功能异常」：登录/重新扫码成功后清除该账号全部历史异常信号（health signals），登录校验成功后也会自动清理旧异常状态\n• 发布结果弹窗新增右上角 × 关闭按钮，可随时关闭\n• 发布宝贝所在地新增「自动识别地址」按钮（按当前网络 IP 识别省市）和「选择省份」下拉，可手动补充城市/区县\n• 图书类 ISBN 错误（FAIL_BIZ_BOOK_BARCODE_NOT_NULL）显示中文原因与处理建议",
+  "version": "1.1.24",
+  "publishedAt": "2026-12-29T11:52:21.095Z",
+  "notes": "咸鱼助手 v1.1.24 更新：\n• 手动选择商品分类现在会真正生效：发布时会使用你在「分类」下拉框中选择的类目（catId/catName/channelCatId）提交到闲鱼，而不是仍然使用系统预测的分类\n• 分类与规格提示文案更新：上传图片并填写标题、描述识别后，可在下拉框手动切换分类和其他规格",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.23.zip",
-    "size": 1167034,
-    "sha256": "6dd087883cc02ce4acefcf2bba7732f654a6c999bfc117994cb266fe1c3f6818",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.23/xianyu-assistant-update-1.1.23.zip"
+    "fileName": "xianyu-assistant-update-1.1.24.zip",
+    "size": 1167087,
+    "sha256": "30401011d7f7b78ece6f85f03bc24cab2977c3105132a3f8ebe5fc6892d62cd0",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.24/xianyu-assistant-update-1.1.24.zip"
   }
 }

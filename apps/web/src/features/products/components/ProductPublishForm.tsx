@@ -48,7 +48,7 @@ export function ProductPublishForm({ values, errors, disabled, optimizing, offic
   const field = (key: FieldKey) => errors[key as keyof typeof errors];
   const optionKey = (option: ProductPublishSpecOption) => [option.valueId, option.valueName, option.channelCatId, option.catId, option.text].map((value) => value ?? '').join('|');
   const selectedOption = (property: ProductPublishSpecPreview) => values.specOverrides?.find((item) => item.propertyId === property.propertyId) ?? property.selected;
-  const previewHint = previewState === 'loading' ? '正在同步闲鱼官方识别结果…' : previewState === 'error' ? '官方规格预览暂时失败，发布时会再次校验。' : previewState === 'success' ? '已同步官方规格，可在提交前修正。' : '上传图片并填写标题、描述后自动预览官方规格。';
+  const previewHint = previewState === 'loading' ? '正在同步闲鱼官方识别结果…' : previewState === 'error' ? '官方规格预览暂时失败，发布时会再次校验。' : previewState === 'success' ? '已同步官方规格：分类可在下拉框中手动切换，其他规格也可以修改。' : '上传图片并填写标题、描述后会自动识别分类与规格，识别完成后可在下拉框手动选择分类。';
   return <div className="product-publish-form">
     <section className="product-publish-card">
       <div className="product-publish-section-head"><h3>商品信息</h3></div>

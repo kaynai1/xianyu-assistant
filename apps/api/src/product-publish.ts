@@ -130,7 +130,11 @@ export class ProductPublishService {
   async publish(input: ProductPublishInput): Promise<ProductPublishResult> {
     validatePublishInput(input);
     const prepared = await this.prepareRecommendation(input);
-    const { uploaded, steps, category } = prepared;
+    const { uploaded, steps } = prepared;
+    const selectedCategoryOverride = (input.specOverrides ?? []).find((item) => item.propertyId === '-10000' && item.channelCatId && item.catId && item.catName);
+    const category = selectedCategoryOverride
+      ? { catId: selectedCategoryOverride.catId!, catName: selectedCategoryOverride.catName!, channelCatId: selectedCategoryOverride.channelCatId!, ...(selectedCategoryOverride.tbCatId ? { tbCatId: selectedCategoryOverride.tbCatId } : {}) }
+      : prepared.category;
     const normalizedCategoryPayload = applySpecOverrides(prepared.recommendation, input.specOverrides, category);
 
     const publishResponse = await this.xianyu.callApi(input.adminId, input.accountId, PRODUCT_PUBLISH_API, '1.0', buildPublishPayload(input, uploaded, normalizedCategoryPayload, category), {
