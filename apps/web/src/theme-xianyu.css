@@ -491,3 +491,11 @@ html.has-desktop-frame, html.has-desktop-frame body, html.has-desktop-frame #roo
 .messages-search input:focus,
 .workspace-search input,
 .workspace-search input:focus { border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; border-radius: 0 !important; }
+
+/* Publish location auto detect / manual province picker + result dialog close button */
+.product-publish-location-field { display: grid; gap: 6px; }
+.product-publish-location-row { display: flex; align-items: center; gap: 8px; }
+.product-publish-location-row .ui-field { flex: 1 1 auto; min-width: 0; }
+.product-publish-location-row .btn { flex: 0 0 auto; white-space: nowrap; }
+.product-publish-results-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.product-publish-results-head h3 { margin: 0; }

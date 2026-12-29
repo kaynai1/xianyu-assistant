@@ -1,11 +1,11 @@
 {
-  "version": "1.1.22",
-  "publishedAt": "2026-12-27T12:25:30.651Z",
-  "notes": "咸鱼助手 v1.1.22 更新：\n• 发布/编辑/重发遇到「未签署相关认证协议」时显示中文操作指引：请用该账号打开闲鱼 App 手动发布一次同类商品并按提示签署协议或完成认证后重试\n• 商品管理多账号改进：绑定多个账号时默认显示「全部账号」商品；「同步闲鱼」在全部账号视图下会依次同步所有已登录账号的商品；切换到某个账号时自动同步该账号商品，无需手动点同步\n• 优化会话头像补全与刷新",
+  "version": "1.1.23",
+  "publishedAt": "2026-12-29T11:47:53.747Z",
+  "notes": "咸鱼助手 v1.1.23 更新：\n• 修复账号反复显示「部分功能异常」：登录/重新扫码成功后清除该账号全部历史异常信号（health signals），登录校验成功后也会自动清理旧异常状态\n• 发布结果弹窗新增右上角 × 关闭按钮，可随时关闭\n• 发布宝贝所在地新增「自动识别地址」按钮（按当前网络 IP 识别省市）和「选择省份」下拉，可手动补充城市/区县\n• 图书类 ISBN 错误（FAIL_BIZ_BOOK_BARCODE_NOT_NULL）显示中文原因与处理建议",
   "bundle": {
-    "fileName": "xianyu-assistant-update-1.1.22.zip",
-    "size": 1165229,
-    "sha256": "2cd470175378137385434beaf51cd9b9c962899e7513d22597731d4a97452cb2",
-    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.22/xianyu-assistant-update-1.1.22.zip"
+    "fileName": "xianyu-assistant-update-1.1.23.zip",
+    "size": 1167034,
+    "sha256": "6dd087883cc02ce4acefcf2bba7732f654a6c999bfc117994cb266fe1c3f6818",
+    "url": "https://github.com/kaynai1/xianyu-assistant/releases/download/v1.1.23/xianyu-assistant-update-1.1.23.zip"
   }
 }

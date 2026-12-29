@@ -457,6 +457,7 @@ function categoryFromCards(payload: Record<string, unknown>): { catId: string; c
 function externalPublishError(result: Pick<MtopResult, 'accountInvalid' | 'errorCode' | 'message'>, fallback: string): ServiceError {
   const combined = `${result.errorCode ?? ''} ${result.message ?? ''}`;
   if (/FAIL_BIZ_STRONG_VALID_VERIFY_INFO|未签署相关认证协议/.test(combined)) return new ServiceError(422, 'XIANYU_VERIFY_AGREEMENT_REQUIRED', '闲鱼要求先签署认证/服务协议：请用该账号打开闲鱼 App，手动发布一次同类商品并按提示签署协议或完成认证（如实名/人脸），完成后回到这里点「继续发布」重试', { errorCode: result.errorCode });
+  if (/FAIL_BIZ_BOOK_BARCODE_NOT_NULL|图书类宝贝必填ISBN码/.test(combined)) return new ServiceError(422, 'XIANYU_BOOK_ISBN_REQUIRED', '闲鱼要求图书类商品必须填写 ISBN 码：系统可能把该商品识别成了图书分类，请更换标题/分类后重试，或先到闲鱼 App 发布时补填 ISBN 码', { errorCode: result.errorCode });
   if (result.accountInvalid) return new ServiceError(409, 'ACCOUNT_REAUTH_REQUIRED', result.message ?? fallback, { errorCode: result.errorCode });
   return new ServiceError(502, 'XIANYU_PUBLISH_FAILED', result.message ?? fallback, { errorCode: result.errorCode });
 }

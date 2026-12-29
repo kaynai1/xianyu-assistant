@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { ProductFormErrors } from '../validation';
 import { inferProductCategory, inferProductSpecs, type ProductPublishFormValues, type ProductPublishSpecOption, type ProductPublishSpecPreview } from '../product-publish';
 import type { ProductPublishPreviewVM } from '../api';
@@ -8,6 +8,8 @@ import { InputField } from '../../../shared/ui/InputField';
 import { SelectField } from '../../../shared/ui/SelectField';
 
 type FieldKey = keyof ProductPublishFormValues;
+
+const PROVINCES = ['北京市', '天津市', '河北省', '山西省', '内蒙古自治区', '辽宁省', '吉林省', '黑龙江省', '上海市', '江苏省', '浙江省', '安徽省', '福建省', '江西省', '山东省', '河南省', '湖北省', '湖南省', '广东省', '广西壮族自治区', '海南省', '重庆市', '四川省', '贵州省', '云南省', '西藏自治区', '陕西省', '甘肃省', '青海省', '宁夏回族自治区', '新疆维吾尔自治区', '香港特别行政区', '澳门特别行政区', '台湾省'];
 
 export function ProductPublishForm({ values, errors, disabled, optimizing, officialPreview, previewState, onSpecOverrideChange, onChange, onAttachmentsChange, onOptimize }: {
   values: ProductPublishFormValues;
@@ -21,6 +23,23 @@ export function ProductPublishForm({ values, errors, disabled, optimizing, offic
   onAttachmentsChange: (attachments: PublishAttachment[]) => void;
   onOptimize: () => void;
 }) {
+  const [locBusy, setLocBusy] = useState(false);
+  const [locMessage, setLocMessage] = useState('');
+  const selectedProvince = PROVINCES.includes(values.location.trim().split(/\s+/)[0] ?? '') ? values.location.trim().split(/\s+/)[0]! : '';
+  async function detectLocation() {
+    setLocBusy(true); setLocMessage('');
+    try {
+      const response = await fetch('/api/v1/system/ip-location', { credentials: 'include' });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.success === false) throw new Error(payload?.message || '自动识别失败');
+      const address = String(payload?.data?.address || '').trim();
+      if (!address) throw new Error('自动识别失败');
+      onChange('location', address);
+      setLocMessage('已识别当前位置：' + address + '（可继续手动修改或补充区县/地标）');
+    } catch (error) {
+      setLocMessage('自动识别地址失败，请在下方选择省份并补充城市/区县，或直接手动填写。');
+    } finally { setLocBusy(false); }
+  }
   const errorPrefix = useId();
   const errorId = (key: string) => `${errorPrefix}-${key}-error`;
   const category = inferProductCategory(values.title, values.description);
@@ -46,7 +65,15 @@ export function ProductPublishForm({ values, errors, disabled, optimizing, offic
         <label className="product-publish-field"><span>原价</span><span className="product-publish-money-input"><b>¥</b><InputField aria-invalid={Boolean(field("originalPriceYuan"))} aria-describedby={field("originalPriceYuan") ? errorId("originalPriceYuan") : undefined} aria-label="原价" inputMode="decimal" value={values.originalPriceYuan} disabled={disabled} placeholder="可选" onChange={(event) => onChange('originalPriceYuan', event.target.value)} /></span>{field('originalPriceYuan') && <small id={errorId("originalPriceYuan")} className="product-publish-error ui-field-error">{field('originalPriceYuan')}</small>}</label>
         <label className="product-publish-field"><span>发货设置 <em>*</em></span><SelectField aria-label="发货设置" value={values.postageMode} disabled={disabled} options={[{ value: 'free', label: '包邮' }, { value: 'distance', label: '按距离计费' }, { value: 'fixed', label: '一口价' }, { value: 'none', label: '无需邮寄' }]} onChange={(event) => onChange('postageMode', event.target.value)} /><small>{postageHint}</small></label>
         <label className="product-publish-field"><span>邮费{values.postageMode === 'fixed' ? <em> *</em> : null}</span><span className="product-publish-money-input"><b>¥</b><InputField aria-invalid={Boolean(field("postageYuan"))} aria-describedby={field("postageYuan") ? errorId("postageYuan") : undefined} aria-label="邮费" inputMode="decimal" value={values.postageYuan} disabled={disabled || values.postageMode !== 'fixed'} placeholder={values.postageMode === 'fixed' ? '必填' : '按官方模式处理'} onChange={(event) => onChange('postageYuan', event.target.value)} /></span>{field('postageYuan') && <small id={errorId("postageYuan")} className="product-publish-error ui-field-error">{field('postageYuan')}</small>}</label>
-        <label className="product-publish-field product-publish-field-wide"><span>宝贝所在地</span><InputField aria-label="宝贝所在地" value={values.location} disabled={disabled} placeholder="例如：深圳湾公园" onChange={(event) => onChange('location', event.target.value)} /><small>发布前可直接修改地点名称，提交时同步到闲鱼的所在地字段。</small></label>
+        <div className="product-publish-field product-publish-field-wide product-publish-location-field">
+          <span>宝贝所在地</span>
+          <div className="product-publish-location-row">
+            <InputField aria-label="宝贝所在地" value={values.location} disabled={disabled} placeholder="例如：广东省 深圳市 南山区 深圳湾公园" onChange={(event) => onChange('location', event.target.value)} />
+            <button type="button" className="btn ghost btn-small" data-testid="detect-location" disabled={disabled || locBusy} onClick={() => void detectLocation()}>{locBusy ? '识别中…' : '自动识别地址'}</button>
+          </div>
+          <SelectField aria-label="选择省份" value={selectedProvince} disabled={disabled} options={[{ value: '', label: '选择省份（可选，自动识别失败时可手动选择）' }, ...PROVINCES.map((name) => ({ value: name, label: name }))]} onChange={(event) => { const province = event.target.value; const rest = values.location.trim().split(/\s+/).slice(1).join(' '); onChange('location', province ? (rest ? province + ' ' + rest : province + ' ') : rest); }} />
+          <small>{locMessage || '可点「自动识别地址」按当前网络 IP 填入所在省市，也可以自己选择省份后补充城市、区县或地标；提交时同步到闲鱼的所在地字段。'}</small>
+        </div>
       </div>
     </section>
   </div>;

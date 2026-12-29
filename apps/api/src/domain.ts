@@ -1568,6 +1568,7 @@ export interface Store {
   clearAccountRisk(input: { adminId: string; accountId: string; episode: string; source: string; startedAt: string; expectedRiskRevision?: string; expectedGeneration?: number; isCurrent?: () => boolean }): Promise<AccountRecord | undefined>;
   recordAccountDegraded(input: { adminId: string; accountId: string; source: string; expectedGeneration?: number }): Promise<AccountRecord | undefined>;
   clearAccountDegraded(input: { adminId: string; accountId: string; source: string; startedAt: string; expectedGeneration?: number; isCurrent?: () => boolean }): Promise<AccountRecord | undefined>;
+  clearAllAccountDegraded(input: { adminId: string; accountId: string }): Promise<AccountRecord | undefined>;
   setAccountTransport(input: { adminId: string; accountId: string; status: 'connecting' | 'connected' | 'disconnected' | 'failed'; expectedGeneration?: number }): Promise<void>;
   flushAccountRiskAlerts(limit: number): Promise<number>;
   listRiskNotifications(adminId: string): Promise<Array<{ id: string; accountId: string; eventType: 'verification_required' | 'verification_cleared'; createdAt: string }>>;

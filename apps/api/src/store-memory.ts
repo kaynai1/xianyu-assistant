@@ -280,6 +280,16 @@ export class MemoryStore implements Store {
     return account;
   }
   async updateAccount(adminId: string, accountId: string, patch: { sellerRef?: string; displayName?: string; remark?: string; avatarUrl?: string; platformUserId?: string; status?: AccountRecord['status']; lastConnectedAt?: string }): Promise<AccountRecord | undefined> { const account = await this.getAccount(adminId, accountId); if (!account) return undefined; if (patch.sellerRef && !(await this.isAccountIdentityAvailable(account.platform, patch.sellerRef, accountId)) || patch.platformUserId && !(await this.isAccountIdentityAvailable(account.platform, patch.platformUserId, accountId))) throw new Error('ACCOUNT_DUPLICATE'); if (patch.sellerRef !== undefined) account.sellerRef = patch.sellerRef; if (patch.displayName !== undefined) account.displayName = patch.displayName; if (patch.remark !== undefined) account.remark = patch.remark; if (patch.avatarUrl !== undefined) account.avatarUrl = patch.avatarUrl; if (patch.platformUserId !== undefined) account.platformUserId = patch.platformUserId; if (patch.status !== undefined && !account.riskEpisode && !account.degradedSource) account.status = patch.status; if (patch.lastConnectedAt !== undefined) account.lastConnectedAt = patch.lastConnectedAt; account.updatedAt = new Date().toISOString(); return account; }
+  async clearAllAccountDegraded(input: { adminId: string; accountId: string }): Promise<AccountRecord | undefined> {
+    const account = await this.getAccount(input.adminId, input.accountId);
+    if (!account) return undefined;
+    for (const key of [...this.healthSignals.keys()]) { const signal = this.healthSignals.get(key); if (signal && signal.accountId === account.id && signal.kind === 'degraded') this.healthSignals.delete(key); }
+    account.degradedSource = undefined;
+    account.degradedAt = undefined;
+    if (!account.riskEpisode && account.status === 'degraded') account.status = 'connected';
+    account.updatedAt = new Date().toISOString();
+    return account;
+  }
   async recordAccountDegraded(input: { adminId: string; accountId: string; source: string; expectedGeneration?: number }): Promise<AccountRecord | undefined> {
     const account = await this.getAccount(input.adminId, input.accountId);
     if (!account || ['disabled', 'expired'].includes(account.status) || (input.expectedGeneration !== undefined && (account.credentialGeneration ?? 1) !== input.expectedGeneration)) return account;

@@ -510,6 +510,7 @@ export function createApp(config: AppConfig = loadConfig(), options: CreateAppOp
         throw new Error(verification.errorCode ?? 'LOGIN_STATE_VERIFY_FAILED');
       }
       await credentials.verify({ expected: (verification.credential ?? verificationExpected) as import('./domain.js').CredentialRecord | undefined, adminId, accountId: resolvedAccountId, status: 'active', requestId: `qr:${sessionId}`, traceId: `qr:${sessionId}` });
+      await store.clearAllAccountDegraded({ adminId, accountId: resolvedAccountId }).catch(() => undefined);
       console.info(JSON.stringify({ component: 'xianyu-qr', event: 'credential_verified_active', sessionId, adminId, accountId: resolvedAccountId }));
       await hydrateAccountProfile({ accounts, xianyu, adminId, accountId: resolvedAccountId, fallbackSellerRef: unb, requestId: `qr:${sessionId}`, traceId: `qr:${sessionId}` });
       await accounts.updateLoginSession({ adminId, accountId: resolvedAccountId, sessionId, patch: { status: 'succeeded', completedAt: new Date().toISOString(), failureCode: undefined }, requestId: `qr:${sessionId}`, traceId: `qr:${sessionId}` });
@@ -557,6 +558,7 @@ export function createApp(config: AppConfig = loadConfig(), options: CreateAppOp
       const account = await store.getAccount(adminId, accountId);
       if (account?.riskEpisode) await store.clearAccountRisk({ adminId, accountId, episode: account.riskEpisode, source: api, startedAt });
       if (account) await store.clearAccountDegraded({ adminId, accountId, source: api, startedAt });
+      if (api === 'mtop.taobao.idlemessage.pc.loginuser.get') await store.clearAllAccountDegraded({ adminId, accountId }).catch(() => undefined);
     },
   });
   const productAudit = async (input: { actorId: string; action: string; targetRef?: string; requestId: string; traceId: string; payload: unknown; accountId?: string }) => {
@@ -650,7 +652,7 @@ export function createApp(config: AppConfig = loadConfig(), options: CreateAppOp
     }), {
       enabled: passwordOwner && config.xianyuPasswordLoginEnabled !== false && (config.xianyuQrMode === 'real' || !!options.passwordTransport),
       hydrate: (adminId, accountId, unb) => hydrateAccountProfile({ accounts, xianyu, adminId, accountId, fallbackSellerRef: unb, requestId: 'password-login', traceId: 'password-login' }),
-      connected: async (adminId, accountId) => { await xianyuIm.resetClient(adminId, accountId); await startXianyuListenerBestEffort(runtime, adminId, accountId); },
+      connected: async (adminId, accountId) => { await store.clearAllAccountDegraded({ adminId, accountId }).catch(() => undefined); await xianyuIm.resetClient(adminId, accountId); await startXianyuListenerBestEffort(runtime, adminId, accountId); },
     });
   const passwordRelogin = new PasswordReloginWorker(store, auth, passwordLogin,
     (adminId, accountId) => xianyu.verifyLogin(adminId, accountId),
@@ -1119,6 +1121,22 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
     return { statusCode: result.statusCode, body: result.body };
   }
 
+  if (ctx.path === '/api/v1/system/ip-location' && ctx.method === 'GET') {
+    try {
+      const response = await fetch('https://whois.pconline.com.cn/ipJson.jsp?json=true', { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const buffer = Buffer.from(await response.arrayBuffer());
+      let text = '';
+      try { text = new TextDecoder('gbk').decode(buffer); } catch { text = buffer.toString('utf8'); }
+      const data = JSON.parse(text);
+      const province = String(data.pro ?? '').trim();
+      const city = String(data.city ?? '').trim();
+      const area = String(data.region ?? '').trim();
+      if (!province && !city) throw new Error('empty location');
+      return success(ctx, { province, city, area, address: [province, city, area].filter((v, i, arr) => v && arr.indexOf(v) === i).join(' ') });
+    } catch (error) {
+      throw new ServiceError(502, 'IP_LOCATION_FAILED', '自动识别地址失败，请手动填写或选择所在地区');
+    }
+  }
   if (ctx.path === '/api/v1/settings/openai' && ctx.method === 'GET') {
     const accountId = String(ctx.query.accountId ?? '').trim();
     if (!accountId) throw new ServiceError(422, 'VALIDATION_FAILED', 'accountId is required');

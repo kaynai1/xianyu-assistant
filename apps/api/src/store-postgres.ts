@@ -297,6 +297,18 @@ export class PostgresStore implements Store {
   }
   async createAccount(input: { platform: string; sellerRef: string; displayName?: string; adminId: string }): Promise<AccountRecord> { const client = await this.pool.connect(); try { await client.query('begin'); const accountResult = await client.query('insert into accounts.accounts (id,platform,seller_ref,display_name,status) values ($1,$2,$3,$4,\'pending\') returning *', [createId(), input.platform, input.sellerRef, input.displayName ?? null]); const account = this.toAccount(accountResult.rows[0]); await client.query('insert into auth.account_scopes (id,admin_id,account_id,scope,status) values ($1,$2,$3,\'manage\',\'active\')', [createId(), input.adminId, account.id]); await client.query('commit'); return account; } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); } }
   async updateAccount(adminId: string, accountId: string, patch: { sellerRef?: string; displayName?: string; remark?: string; avatarUrl?: string; platformUserId?: string; status?: AccountRecord['status']; lastConnectedAt?: string }): Promise<AccountRecord | undefined> { const current = await this.getAccount(adminId, accountId); if (!current) return undefined; const result = await this.pool.query("update accounts.accounts set seller_ref=coalesce($2,seller_ref), display_name=coalesce($3,display_name), remark=coalesce($4,remark), avatar_url=coalesce($5,avatar_url), platform_user_id=coalesce($6,platform_user_id), status=case when risk_episode is not null then 'verification_required' when degraded_source is not null then 'degraded' else coalesce($7,status) end, last_connected_at=coalesce($8,last_connected_at), updated_at=now() where id=$1 returning *", [accountId, patch.sellerRef ?? null, patch.displayName ?? null, patch.remark ?? null, patch.avatarUrl ?? null, patch.platformUserId ?? null, patch.status ?? null, patch.lastConnectedAt ?? null]); return result.rows[0] ? this.toAccount(result.rows[0]) : undefined; }
+  async clearAllAccountDegraded(input: { adminId: string; accountId: string }): Promise<AccountRecord | undefined> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      const account = await client.query("select a.* from accounts.accounts a join auth.account_scopes s on s.account_id=a.id where a.id=$1 and s.admin_id=$2 and s.status='active' for update", [input.accountId, input.adminId]);
+      if (!account.rows[0]) { await client.query('commit'); return undefined; }
+      await client.query("delete from accounts.health_signals where account_id=$1 and kind='degraded'", [input.accountId]);
+      const updated = await client.query("update accounts.accounts set degraded_source=null, degraded_at=null, status=case when risk_episode is not null then 'verification_required' when status in ('disabled','expired') then status when status='degraded' then 'connected' else status end, updated_at=now() where id=$1 returning *", [input.accountId]);
+      await client.query('commit');
+      return this.toAccount(updated.rows[0]);
+    } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
+  }
   async recordAccountDegraded(input: { adminId: string; accountId: string; source: string; expectedGeneration?: number }): Promise<AccountRecord | undefined> {
     const client = await this.pool.connect();
     try {
